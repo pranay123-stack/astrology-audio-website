@@ -10,7 +10,10 @@ export function LoginForm() {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function onSubmit(formData: FormData) {
+  // A plain submit handler (not a form action), so a wrong password does not clear what was typed.
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setError(null);
     startTransition(async () => {
       const result = await loginAction({
@@ -25,7 +28,7 @@ export function LoginForm() {
   }
 
   return (
-    <form action={onSubmit} className="space-y-5" data-testid="login-form">
+    <form onSubmit={onSubmit} className="space-y-5" data-testid="login-form">
       <div>
         <label htmlFor="email" className="label">Email</label>
         <input id="email" name="email" type="email" autoComplete="username" required className="input" />

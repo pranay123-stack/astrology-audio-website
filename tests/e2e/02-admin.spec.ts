@@ -829,3 +829,18 @@ test("a team's captain (name and photo) shows with the team on the home page's l
   await expect(after).toContainText("E2E Captain");
   await expect(after.getByRole("img", { name: "E2E Captain" })).toBeVisible();
 });
+
+test("Forgot password: linked from sign-in; the reset page refuses to work without a link from the email", async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "10.0.0.49" });
+  await page.goto("/admin/login");
+  await page.getByTestId("forgot-password-link").click();
+  await expect(page).toHaveURL(/\/admin\/forgot-password$/);
+  await page.getByLabel("Email").fill("e2e-admin@example.com");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  // The e2e site runs in local mode, where the password is set from the command line instead.
+  await expect(page.getByTestId("forgot-error")).toContainText("npm run setup:local");
+  await page.goto("/admin/reset-password#access_token=x&refresh_token=y&type=recovery");
+  await expect(page.getByTestId("reset-invalid")).toBeVisible();
+  // The one-time tokens are wiped from the address bar.
+  await expect(page).toHaveURL(/\/admin\/reset-password$/);
+});

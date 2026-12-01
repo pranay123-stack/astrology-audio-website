@@ -24,6 +24,15 @@ export function createAnonClient(): SupabaseClient {
 }
 
 /**
+ * Anonymous client for sending password-reset emails. Implicit flow: the emailed link carries the
+ * recovery session in its #fragment, so it works on any device (the PKCE flow only works in the
+ * browser that asked for the email).
+ */
+export function createRecoveryClient(): SupabaseClient {
+  return createClient(url(), anonKey(), { auth: { ...noSession.auth, flowType: "implicit" } });
+}
+
+/**
  * Service-role client. Bypasses RLS — only for server code that has already
  * authorised the request (signing media URLs, storing contact messages).
  */

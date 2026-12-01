@@ -3,7 +3,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getDataBackend } from "../config";
-import { createSessionClient } from "../data/supabase-clients";
+import { siteConfig } from "../config";
+import { createRecoveryClient, createServiceClient, createSessionClient } from "../data/supabase-clients";
 import { rateLimit } from "../rate-limit";
 import { signToken, verifyPassword, verifyToken } from "./tokens";
 
@@ -90,6 +91,43 @@ export async function loginAdmin(email: string, password: string): Promise<Login
   if (isAdmin !== true) {
     await supabase.auth.signOut();
     return { ok: false, error: "This account does not have administrator access." };
+  }
+  return { ok: true };
+}
+
+/** Where the emailed reset link lands. */
+export const RESET_PATH = "/admin/reset-password";
+
+async function isAdminEmail(email: string): Promise<boolean> {
+  const service = createServiceClient();
+  const { data, error } = await service.from("admins").select("user_id");
+  if (error) throw new Error(`Could not read the admin list: ${error.message}`);
+  for (const { user_id } of data ?? []) {
+    const { data: u } = await service.auth.admin.getUserById(user_id);
+    if (u.user?.email?.toLowerCase() === email) return true;
+  }
+  return false;
+}
+
+/**
+ * "Forgot password": emails a reset link, but only to an administrator's address (visitors who
+ * signed in with Google for KP charts never get one). Supabase mode only.
+ */
+export async function requestPasswordReset(email: string): Promise<LoginResult> {
+  if (getDataBackend() === "local") {
+    return { ok: false, error: "In local mode the admin password is set with `npm run setup:local` (see README)." };
+  }
+  const limit = rateLimit(`admin-reset:${await clientKey()}`, 5, 60 * 60 * 1000);
+  if (!limit.ok) {
+    return { ok: false, error: `Too many requests. Try again in ${Math.ceil(limit.retryAfterSeconds / 60)} minutes.` };
+  }
+  const normalized = email.trim().toLowerCase();
+  // Same answer whether or not the email is an administrator's, so the form reveals nothing.
+  if (!(await isAdminEmail(normalized))) return { ok: true };
+  const { error } = await createRecoveryClient().auth.resetPasswordForEmail(normalized, { redirectTo: `${siteConfig.url}${RESET_PATH}` });
+  if (error) {
+    console.error("[admin] password reset email failed:", error.message);
+    return { ok: false, error: "The reset email could not be sent right now. Please try again later." };
   }
   return { ok: true };
 }

@@ -204,6 +204,13 @@ export const loginInputSchema = z.object({
   password: z.string().min(1, "Enter your password").max(200),
 });
 
+export const forgotPasswordSchema = z.object({ email: z.email("Enter a valid email") });
+
+/** A new admin password: long enough to resist guessing, and typed the same twice. */
+export const newPasswordSchema = z
+  .object({ password: z.string().min(10, "Use at least 10 characters").max(72, "Use at most 72 characters"), confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The two passwords do not match" });
+
 export const uploadRequestSchema = z.object({
   kind: z.enum(["audio", "video", "cover", "gallery", "team", "profile", "pdf"]),
   filename: z.string().min(1).max(255),

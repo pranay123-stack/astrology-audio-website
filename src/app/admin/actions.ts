@@ -2,7 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { loginAdmin, logoutAdmin, requireAdmin } from "@/lib/auth/admin";
+import { loginAdmin, logoutAdmin, requestPasswordReset, requireAdmin } from "@/lib/auth/admin";
 import { getAdminRepository, RepositoryError, type EpisodeWrite } from "@/lib/data";
 import { chaptersFromFolder, driveFolderPageUrl, parseDriveFolderLink, parseDriveFolderPage } from "@/lib/media/drive-folder";
 import { EXT_TO_MIME } from "@/lib/media/file-types";
@@ -15,6 +15,7 @@ import {
   competitionInputSchema,
   episodeInputSchema,
   fieldErrors,
+  forgotPasswordSchema,
   loginInputSchema,
   profileInputSchema,
   teamInputSchema,
@@ -56,6 +57,13 @@ export async function loginAction(input: { email: string; password: string }): P
   const parsed = loginInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter your email and password.", fields: fieldErrors(parsed.error) };
   const result = await loginAdmin(parsed.data.email, parsed.data.password);
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
+}
+
+export async function forgotPasswordAction(input: { email: string }): Promise<ActionResult> {
+  const parsed = forgotPasswordSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Enter a valid email." };
+  const result = await requestPasswordReset(parsed.data.email);
   return result.ok ? { ok: true } : { ok: false, error: result.error };
 }
 
