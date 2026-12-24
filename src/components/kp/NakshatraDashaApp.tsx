@@ -6,6 +6,7 @@ import { getNakshatraWindow } from "@/app/[lang]/nakshatra-dasha/actions";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import type { NakshatraWindow } from "@/lib/kp/engine";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
+import { matchPattern, type BatCall } from "@/lib/kp/match-patterns";
 import { localToUtc } from "@/lib/kp/time";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -32,6 +33,26 @@ function istToUtc(date: string, time: string): number | null {
     { year: +d[1], month: +d[2], day: +d[3], hour: +t[1], minute: +t[2], second: +(t[3] ?? 0) },
     ZONE,
   ).utcMs;
+}
+
+/** Grid of a period row: arrow, lords, times, length, match pattern (one column under 640px). */
+const ROW_GRID = "grid-cols-[1rem_1fr] sm:grid-cols-[1rem_minmax(9rem,1fr)_2fr_auto_8.5rem]";
+
+const CALL_STYLE: Record<BatCall, string> = {
+  bat2Win: "border-emerald-400/50 bg-emerald-500/15 text-emerald-200",
+  bat2: "border-emerald-400/30 bg-emerald-500/10 text-emerald-100",
+  bat1: "border-sky-400/40 bg-sky-500/10 text-sky-100",
+  none: "border-line bg-white/5 text-muted",
+};
+
+/** The astrologer's call for a period, or a dash where he has not given one yet. */
+function PatternChip({ call, label }: { call: BatCall | null; label: (c: BatCall) => string }) {
+  if (!call) return <span className="text-muted" aria-hidden>—</span>;
+  return (
+    <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${CALL_STYLE[call]}`} data-testid="nak-pattern" data-call={call}>
+      {label(call)}
+    </span>
+  );
 }
 
 /** Ids of the nine first-level groups of a window, which together show the 81 periods. */
@@ -88,6 +109,14 @@ export function NakshatraDashaApp() {
   };
 
   const planet = (k: string) => PLANET_NAMES[lang][k] ?? k;
+  const callLabel = (c: BatCall) => n.pattern.calls[c];
+  /** The dasha / antar running at the chosen time, and its pattern. */
+  const runningPair = useMemo(() => {
+    if (at === null) return null;
+    const d = tree.find((p) => p.start <= at && at < p.end);
+    const a = d?.children?.find((p) => p.start <= at && at < p.end);
+    return d && a ? { dasha: d.lord, antar: a.lord, call: matchPattern(d.lord, a.lord) } : null;
+  }, [tree, at]);
   const fmt = useMemo(
     () =>
       new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {
@@ -129,7 +158,7 @@ export function NakshatraDashaApp() {
           <button
             type="button"
             onClick={() => expandable && toggle(id)}
-            className={`grid w-full grid-cols-[1rem_1fr] items-start gap-2 rounded-lg px-3 py-2 text-left text-sm sm:grid-cols-[1rem_minmax(9rem,1fr)_2fr_auto] sm:items-center ${running ? "bg-gold/15 text-gold-soft" : "hover:bg-white/5"}`}
+            className={`grid w-full ${ROW_GRID} items-start gap-2 rounded-lg px-3 py-2 text-left text-sm sm:items-center ${running ? "bg-gold/15 text-gold-soft" : "hover:bg-white/5"}`}
             style={{ paddingLeft: `${0.75 + depth * 1.25}rem` }}
             aria-expanded={expandable ? expanded : undefined}
             data-testid="nak-row"
@@ -148,6 +177,15 @@ export function NakshatraDashaApp() {
               {duration(p.end - p.start)}
               {running && <span className="chip bg-gold/20 text-gold-soft">{n.running}</span>}
             </span>
+            {/* The match pattern belongs to the 81 dasha / antar periods. */}
+            {depth === 1 && matchPattern(path[0] as DashaLord, path[1] as DashaLord) ? (
+              <span className="col-start-2 sm:col-start-auto">
+                <PatternChip call={matchPattern(path[0] as DashaLord, path[1] as DashaLord)} label={callLabel} />
+              </span>
+            ) : (
+              // No pattern: a dash in the column on wider screens, nothing on a phone.
+              <span className="hidden text-muted sm:block" aria-hidden>{depth === 1 ? "—" : ""}</span>
+            )}
           </button>
         </li>
         {expandable && expanded && p.children!.map((c) => row(c, `${id}-${c.lord}`, [...path, c.lord], depth + 1))}
@@ -202,6 +240,13 @@ export function NakshatraDashaApp() {
               <dd className="font-semibold tabular-nums">{duration(win.end - win.start)}</dd>
             </div>
           </dl>
+          {runningPair && (
+            <p className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm" data-testid="nak-running-pattern">
+              <span className="text-muted">{n.pattern.atTime}:</span>
+              <span className="font-semibold">{planet(runningPair.dasha)} - {planet(runningPair.antar)}</span>
+              <PatternChip call={runningPair.call} label={callLabel} />
+            </p>
+          )}
           <div className="flex flex-wrap gap-3">
             <button type="button" className="btn-ghost" disabled={pending} onClick={() => show(win.start - 1)} data-testid="nak-prev">
               <ChevronLeft className="h-4 w-4" aria-hidden /> {n.prev}
@@ -220,6 +265,13 @@ export function NakshatraDashaApp() {
           <div className="mb-4 mt-3 flex flex-wrap gap-2">
             <button type="button" className="btn-ghost px-4 py-1.5 text-xs" onClick={() => setOpen(allGroups(win.lord))} data-testid="nak-open81">{n.open81}</button>
             <button type="button" className="btn-ghost px-4 py-1.5 text-xs" onClick={() => setOpen(new Set())} data-testid="nak-close">{n.closeAll}</button>
+          </div>
+          <div className={`hidden ${ROW_GRID} gap-2 border-b border-line px-3 pb-2 text-xs font-semibold tracking-wide text-muted uppercase sm:grid`} aria-hidden>
+            <span />
+            <span>{n.pattern.period}</span>
+            <span>{n.pattern.time}</span>
+            <span className="text-right">{n.pattern.length}</span>
+            <span>{n.pattern.column}</span>
           </div>
           <ul className="space-y-0.5">{tree.map((p) => row(p, p.lord, [p.lord], 0))}</ul>
         </section>

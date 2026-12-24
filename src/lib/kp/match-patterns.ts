@@ -1,0 +1,25 @@
+import type { DashaLord } from "./lords";
+
+/** What the astrologer reads from the period the match starts in. */
+export type BatCall = "bat2Win" | "bat2" | "bat1" | "none";
+
+/**
+ * The astrologer's patterns: the Nakshatra Dasha period (dasha / antar) running when play begins,
+ * and the side it favours. Written exactly as given by the astrologer (Ketu dasha, 2026-12-24);
+ * pairs not listed have no pattern yet and show a dash.
+ */
+export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall>> = {
+  "Ke-Ke": "bat2Win",
+  "Ke-Ve": "bat2Win",
+  "Ke-Su": "bat1",
+  "Ke-Mo": "bat2",
+  "Ke-Ma": "bat2",
+  "Ke-Ra": "bat1",
+  "Ke-Ju": "none",
+  "Ke-Sa": "none",
+  "Ke-Me": "bat2",
+};
+
+export function matchPattern(dasha: DashaLord, antar: DashaLord): BatCall | null {
+  return MATCH_PATTERNS[`${dasha}-${antar}`] ?? null;
+}
