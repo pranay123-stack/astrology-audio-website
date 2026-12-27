@@ -42,7 +42,21 @@ export async function getMember(): Promise<Member | null> {
   }
   const supabase = await createSessionClient();
   const { data } = await supabase.auth.getUser();
-  return data.user ? memberFor(supabase, data.user) : null;
+  if (!data.user) return null;
+  // Google sign-in is switched off: only email + password sessions count.
+  const { data: s } = await supabase.auth.getSession();
+  return passwordSession(s.session?.access_token) ? memberFor(supabase, data.user) : null;
+}
+
+/** The access token's `amr` claim says how the session was signed in (getUser above verified it). */
+function passwordSession(token: string | undefined): boolean {
+  if (!token) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as { amr?: { method?: string }[] };
+    return !!claims.amr?.some((a) => a.method === "password");
+  } catch {
+    return false;
+  }
 }
 
 async function memberFor(supabase: SupabaseClient, user: User): Promise<Member | null> {

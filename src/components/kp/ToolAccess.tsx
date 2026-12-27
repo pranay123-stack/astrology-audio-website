@@ -19,7 +19,7 @@ export function useToolAccess(tool: ToolKey) {
 
 export const isLocked = (access: ToolAccess | null) => !!access && !access.member && access.triesLeft <= 0;
 
-function MemberLoginForm() {
+export function MemberLoginForm({ next }: { next?: string }) {
   const { t } = useI18n();
   const m = t.toolAccess;
   const [email, setEmail] = useState("");
@@ -33,8 +33,9 @@ function MemberLoginForm() {
     setError(null);
     const res = await memberLoginAction(email, password).catch(() => ({ ok: false as const, error: m.failed }));
     if (res.ok) {
-      // A full reload so every part of the page (saved charts too) sees the new sign-in.
-      window.location.reload();
+      // A full load so every part of the page (saved charts too) sees the new sign-in.
+      if (next) window.location.href = next;
+      else window.location.reload();
       return;
     }
     setBusy(false);

@@ -344,8 +344,8 @@ export const en = {
       deleted: "Chart deleted",
     },
     account: {
-      signIn: "Sign in with Google",
-      signInHint: "No sign-in is needed: every chart you make is saved with its own link. Sign in with Google to keep your charts on a dashboard on any device.",
+      signIn: "Member login",
+      signInHint: "Every chart you make is saved with its own link. Members sign in with the email and password from Amit Sharma to use the tools without limits and keep their charts on a dashboard.",
       signedInAs: (email: string) => `Signed in as ${email}`,
       signOut: "Sign out",
       myCharts: "My saved charts",
@@ -384,6 +384,8 @@ export const en = {
   },
 
   toolAccess: {
+    pageTitle: "Member login",
+    pageIntro: "Sign in with the email and password given to you by Amit Sharma to use KP Chart and Nakshatra Dasha without limits.",
     member: "Member access",
     logout: "Log out",
     triesLeft: (n: number, total: number) => `Free tries left: ${n} of ${total}`,
