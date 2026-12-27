@@ -383,6 +383,25 @@ export const en = {
     },
   },
 
+  toolAccess: {
+    member: "Member access",
+    logout: "Log out",
+    triesLeft: (n: number, total: number) => `Free tries left: ${n} of ${total}`,
+    membersUnlimited: "Members use this tool without limits.",
+    nowFree: "The present moment is always free.",
+    login: "Member login",
+    lockedTitle: "Your free tries are used up",
+    lockedText: "Sign in with the email and password given to you by Amit Sharma to keep using this tool without limits.",
+    notYet: "Not a member yet?",
+    contact: "Contact us for membership",
+    email: "Email",
+    password: "Password",
+    signIn: "Sign in",
+    invalid: "Incorrect email or password.",
+    notMember: "This account does not have member access. Please contact us for membership.",
+    failed: "Sign-in failed. Please try again.",
+  },
+
   nakDasha: {
     metaTitle: "Nakshatra Dasha — the Moon's nakshatra divided like Vimshottari dasha",
     metaDesc: "Find which nakshatra the Moon is in, when it entered and when it leaves, and that window divided in Vimshottari proportion into dasha, antar, pratyantar and sookshma periods with exact IST times.",

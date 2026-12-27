@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, MoonStar } from "lucide-react";
 import { getNakshatraWindow } from "@/app/[lang]/nakshatra-dasha/actions";
+import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import type { NakshatraWindow } from "@/lib/kp/engine";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
@@ -69,13 +70,16 @@ export function NakshatraDashaApp() {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [access, setAccess] = useToolAccess("nak");
 
   const show = (moment: number) =>
     startTransition(async () => {
       setError(null);
       const res = await getNakshatraWindow(moment);
+      if (res.access) setAccess(res.access);
       if (!res.ok) {
-        setError(res.error);
+        // Out of free tries: the access bar turns into the member sign-in.
+        if (!res.locked) setError(res.error);
         return;
       }
       const parts = istParts(moment);
@@ -195,6 +199,7 @@ export function NakshatraDashaApp() {
 
   return (
     <div className="space-y-8">
+      <ToolAccessBar access={access} freeHint={t.toolAccess.nowFree} />
       <form onSubmit={submit} className="card grid gap-4 p-5 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end" data-testid="nak-form">
         <div>
           <label htmlFor="nak-date" className="label">{n.date}</label>

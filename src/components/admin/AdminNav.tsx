@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen, ClipboardList, Compass, ExternalLink, FileStack, FlaskConical, Home, Inbox, LayoutDashboard, LogOut, MoonStar, Phone, Plus, Quote, Radio, Scale, Sparkles, Sun, Telescope, Trophy, UserRound,
+  BookOpen, ClipboardList, Compass, ExternalLink, FileStack, FlaskConical, Home, Inbox, LayoutDashboard, LogOut, MoonStar, Phone, Plus, Quote, Radio, Scale, Sparkles, Sun, Telescope, Trophy, UserRound, UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { logoutAction } from "@/app/admin/actions";
@@ -33,6 +33,7 @@ const MANAGE = [
   { href: "/admin/leagues", label: "Leagues & teams", icon: Trophy, exact: false },
   { href: "/admin/profile", label: "Profile", icon: UserRound, exact: false },
   { href: "/admin/messages", label: "Messages", icon: Inbox, exact: false },
+  { href: "/admin/members", label: "Members", icon: UsersRound, exact: false },
 ];
 
 export function AdminNav() {

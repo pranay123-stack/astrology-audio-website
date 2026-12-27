@@ -11,6 +11,7 @@ import { localePath } from "@/lib/i18n";
 import { formatOffset } from "@/lib/kp/time";
 import { KpNotes, KpSharePanel, KpSignInCard, useKpAccount } from "./KpAccount";
 import { KpChartView } from "./KpChartView";
+import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 
 interface Place {
   label: string;
@@ -44,6 +45,7 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
   const [chart, setChart] = useState<KpChartResult | null>(null);
   const [showForm, setShowForm] = useState(!initialId);
   const account = useKpAccount();
+  const [access, setAccess] = useToolAccess("kp");
   const [savedId, setSavedId] = useState<string | null>(null);
   const [owner, setOwner] = useState(true);
   const [notes, setNotes] = useState("");
@@ -186,6 +188,7 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
   ) =>
     startTransition(async () => {
       const res = await createKpChart(input);
+      if (res.access) setAccess(res.access);
       if (res.ok) {
         // A new chart is saved straight away, so it has its own link to share.
         let failed = false;
@@ -209,7 +212,9 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
         setUrl(saved?.id ?? null);
         window.scrollTo({ top: 0, behavior: "smooth" });
         await after?.();
-      } else setError(res.error);
+      } else if (!res.locked) setError(res.error);
+      // Out of free tries: the access bar above the form turns into the member sign-in.
+      else window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
   // Opened by its link: load the chart once the visitor's session is known (again after signing in).
@@ -360,6 +365,7 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
     );
     return (
       <div className="space-y-6">
+        <ToolAccessBar access={access} />
         {savedId && shareOpen && <KpSharePanel id={savedId} name={lastInput?.name ?? ""} />}
         <KpChartView chart={chart} header={actions} createdAt={createdAt} />
         {mine && <KpNotes key={savedId} account={account} savedId={savedId} initial={notes} />}
@@ -370,6 +376,10 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
   // The form; signed-out visitors also see the invitation to sign in (beside it, or below on phones).
   const invite = account.enabled && account.ready && !account.user;
   return (
+    <>
+    <div className={`mb-6 ${invite ? "mx-auto max-w-5xl" : "mx-auto max-w-2xl"}`}>
+      <ToolAccessBar access={access} />
+    </div>
     <div className={invite ? "mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start" : "mx-auto max-w-2xl space-y-4"}>
     {account.user && (
       <Link href={localePath(lang, "/kp-chart")} className="btn-ghost" data-testid="kp-back-to-charts">
@@ -512,5 +522,6 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
       </aside>
     )}
     </div>
+    </>
   );
 }
