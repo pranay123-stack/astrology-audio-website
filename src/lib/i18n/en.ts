@@ -425,6 +425,7 @@ export const en = {
     matchLength: "Match length",
     lengths: { 4: "T20 (4 hours)", 8: "ODI (8 hours)" } as Record<number, string>,
     matchTime: "Match",
+    lockedShow: "Your free tries are used up, so this match was not shown. Sign in with your member email and password (box above) to see it.",
     changes: (name: string, lord: string, at: string) => `During the match the Moon moves into ${name} (${lord}) at ${at}; its periods are listed after the first nakshatra's.`,
     pattern: {
       column: "When play begins",

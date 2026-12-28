@@ -96,8 +96,13 @@ export function NakshatraDashaApp() {
       const res = await getNakshatraWindow(moment, h);
       if (res.access) setAccess(res.access);
       if (!res.ok) {
-        // Out of free tries: the access bar turns into the member sign-in.
-        if (!res.locked) setError(res.error);
+        if (res.locked) {
+          // Out of free tries: clear the old match so it is not taken for this one, and say why.
+          setWins([]);
+          setAt(null);
+          setError(n.lockedShow);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else setError(res.error);
         return;
       }
       const parts = istParts(moment);
@@ -274,20 +279,6 @@ export function NakshatraDashaApp() {
               </h2>
             </div>
           </div>
-          <dl className="grid gap-3 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-muted">{n.entered}</dt>
-              <dd className="font-semibold tabular-nums" data-testid="nak-start">{when(win.start)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">{n.leaves}</dt>
-              <dd className="font-semibold tabular-nums" data-testid="nak-end">{when(win.end)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">{n.length}</dt>
-              <dd className="font-semibold tabular-nums">{duration(win.end - win.start)}</dd>
-            </div>
-          </dl>
           {runningPair && (
             <p className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm" data-testid="nak-running-pattern">
               <span className="text-muted">{n.pattern.atTime}:</span>
@@ -296,8 +287,8 @@ export function NakshatraDashaApp() {
             </p>
           )}
           {at !== null && matchEnd !== null && (
-            <p className="text-sm" data-testid="nak-match-span">
-              <span className="text-muted">{n.matchTime}:</span> <span className="font-semibold tabular-nums">{when(at)} — {when(matchEnd)}</span>
+            <p className="text-base" data-testid="nak-match-span">
+              <span className="text-muted">{n.matchTime}:</span> <span className="font-semibold tabular-nums text-gold-soft">{when(at)} — {when(matchEnd)}</span>
             </p>
           )}
           {wins[1] && (
