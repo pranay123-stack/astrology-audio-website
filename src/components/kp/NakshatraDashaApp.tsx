@@ -56,11 +56,20 @@ function PatternChip({ call, label }: { call: BatCall | null; label: (c: BatCall
   );
 }
 
-/** Only the periods (at every level) that run during the match, from its start to its end. */
+/**
+ * Only the periods (at every level) that run during the match, cut to the match: a period that
+ * began before the match start is shown from the match start, one that ends after the match from
+ * its start to the match end.
+ */
 function duringMatch(periods: DashaPeriod[], from: number, to: number): DashaPeriod[] {
   return periods
     .filter((p) => p.start < to && p.end > from)
-    .map((p) => ({ ...p, children: p.children ? duringMatch(p.children, from, to) : undefined }));
+    .map((p) => ({
+      ...p,
+      start: Math.max(p.start, from),
+      end: Math.min(p.end, to),
+      children: p.children ? duringMatch(p.children, from, to) : undefined,
+    }));
 }
 
 const HOUR_MS = 3_600_000;

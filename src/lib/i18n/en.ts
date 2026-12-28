@@ -421,7 +421,7 @@ export const en = {
     leaves: "Leaves",
     length: "Length",
     breakdown: "Periods during the match",
-    breakdownHint: "Only the periods that run from the match start to its end. As the astrologer reads them, the nakshatra lord is the mahadasha and the nine main periods its antar (in Magha, a Ketu nakshatra, the Mercury period is Ketu - Mercury). The pattern column belongs to these main periods. Tap one to split it again (numbered 1–81 as on the full sheet), and again for the levels below. Highlighted rows run at the match start.",
+    breakdownHint: "Only the periods that run during the match, with their times cut to the match: from the match start to its end. As the astrologer reads them, the nakshatra lord is the mahadasha and the nine main periods its antar (in Magha, a Ketu nakshatra, the Mercury period is Ketu - Mercury). The pattern column belongs to these main periods. Tap one to split it again (numbered 1–81 as on the full sheet), and again for the levels below. Highlighted rows run at the match start.",
     matchLength: "Match length",
     lengths: { 4: "T20 (4 hours)", 8: "ODI (8 hours)" } as Record<number, string>,
     matchTime: "Match",
