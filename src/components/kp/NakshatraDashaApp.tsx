@@ -97,8 +97,8 @@ export function NakshatraDashaApp() {
       setAt(moment);
       setHours(h);
       setWins(res.windows);
-      // The dasha groups of the match open on their antar periods; deeper levels on a tap.
-      setOpen(new Set(res.windows.flatMap((w, wi) => duringMatch(nakshatraDashaTree(w.lord, w.start, w.end, 1), moment, moment + h * HOUR_MS).map((p) => `${wi}:${p.lord}`))));
+      // The match's main periods (with their patterns) first; each splits further on a tap.
+      setOpen(new Set());
       try {
         const url = new URL(window.location.href);
         url.searchParams.set("t", `${parts.date}T${parts.time}`);
@@ -137,13 +137,15 @@ export function NakshatraDashaApp() {
 
   const planet = (k: string) => PLANET_NAMES[lang][k] ?? k;
   const callLabel = (c: BatCall) => n.pattern.calls[c];
-  /** The dasha / antar running at the chosen time, and its pattern. */
+  /**
+   * The period running at the match start, named as the astrologer does: the nakshatra lord is the
+   * mahadasha and each of the nine main periods its antar (Magha's Mercury period is "Ketu - Mercury").
+   */
   const runningPair = useMemo(() => {
-    if (at === null) return null;
-    const d = tree.find((p) => p.start <= at && at < p.end);
-    const a = d?.children?.find((p) => p.start <= at && at < p.end);
-    return d && a ? { dasha: d.lord, antar: a.lord, call: matchPattern(d.lord, a.lord) } : null;
-  }, [tree, at]);
+    if (at === null || !win) return null;
+    const a = tree.find((p) => p.start <= at && at < p.end);
+    return a ? { dasha: win.lord, antar: a.lord, call: matchPattern(win.lord, a.lord) } : null;
+  }, [tree, at, win]);
   const fmt = useMemo(
     () =>
       new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {
@@ -175,7 +177,8 @@ export function NakshatraDashaApp() {
       return next;
     });
 
-  const row = (p: DashaPeriod, id: string, path: string[], depth: number, full: DashaPeriod[]) => {
+  const row = (p: DashaPeriod, id: string, path: string[], depth: number, full: DashaPeriod[], nak: DashaLord) => {
+    const call = depth === 0 ? matchPattern(nak, p.lord) : null;
     const expandable = !!p.children?.length;
     const expanded = open.has(id);
     const running = at !== null && p.start <= at && at < p.end;
@@ -194,7 +197,7 @@ export function NakshatraDashaApp() {
             {expandable ? (expanded ? <ChevronDown className="mt-0.5 h-4 w-4 sm:mt-0" aria-hidden /> : <ChevronRight className="mt-0.5 h-4 w-4 sm:mt-0" aria-hidden />) : <span />}
             <span className="font-semibold">
               {slotOf(path, full) !== null && <span className="mr-2 inline-block w-6 text-right text-xs font-normal tabular-nums text-muted">{slotOf(path, full)}.</span>}
-              {path.map(planet).join(" - ")}
+              {[nak, ...path].map(planet).join(" - ")}
               {depth === 0 && <span className="ml-2 text-xs font-normal text-muted">({n.years(DASHA_YEARS[p.lord])})</span>}
             </span>
             <span className="col-start-2 text-xs tabular-nums text-ink/85 sm:col-start-auto sm:text-sm">
@@ -204,18 +207,18 @@ export function NakshatraDashaApp() {
               {duration(p.end - p.start)}
               {running && <span className="chip bg-gold/20 text-gold-soft">{n.running}</span>}
             </span>
-            {/* The match pattern belongs to the 81 dasha / antar periods. */}
-            {depth === 1 && matchPattern(path[0] as DashaLord, path[1] as DashaLord) ? (
+            {/* The match pattern belongs to the nine main periods (nakshatra lord - period lord). */}
+            {call ? (
               <span className="col-start-2 sm:col-start-auto">
-                <PatternChip call={matchPattern(path[0] as DashaLord, path[1] as DashaLord)} label={callLabel} />
+                <PatternChip call={call} label={callLabel} />
               </span>
             ) : (
               // No pattern: a dash in the column on wider screens, nothing on a phone.
-              <span className="hidden text-muted sm:block" aria-hidden>{depth === 1 ? "—" : ""}</span>
+              <span className="hidden text-muted sm:block" aria-hidden>{depth === 0 ? "—" : ""}</span>
             )}
           </button>
         </li>
-        {expandable && expanded && p.children!.map((c) => row(c, `${id}-${c.lord}`, [...path, c.lord], depth + 1, full))}
+        {expandable && expanded && p.children!.map((c) => row(c, `${id}-${c.lord}`, [...path, c.lord], depth + 1, full, nak))}
       </Fragment>
     );
   };
@@ -315,7 +318,7 @@ export function NakshatraDashaApp() {
                   {n.moonIn} {NAKSHATRA_NAMES[lang][w.index]} · {planet(w.lord)}
                 </h3>
               )}
-              <ul className="space-y-0.5">{shown.map((p) => row(p, `${wi}:${p.lord}`, [p.lord], 0, full))}</ul>
+              <ul className="space-y-0.5">{shown.map((p) => row(p, `${wi}:${p.lord}`, [p.lord], 0, full, w.lord))}</ul>
             </div>
           ))}
         </section>
