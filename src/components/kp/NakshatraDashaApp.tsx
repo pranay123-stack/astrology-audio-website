@@ -1,13 +1,13 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, MoonStar } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock, MoonStar } from "lucide-react";
 import { getNakshatraWindow } from "@/app/[lang]/nakshatra-dasha/actions";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import type { NakshatraWindow } from "@/lib/kp/engine";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
-import { matchPattern, type BatCall } from "@/lib/kp/match-patterns";
+import { MATCH_HOURS, matchPattern, type BatCall, type MatchHours } from "@/lib/kp/match-patterns";
 import { localToUtc } from "@/lib/kp/time";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -56,8 +56,14 @@ function PatternChip({ call, label }: { call: BatCall | null; label: (c: BatCall
   );
 }
 
-/** Ids of the nine first-level groups of a window, which together show the 81 periods. */
-const allGroups = (lord: DashaLord) => new Set(nakshatraDashaTree(lord, 0, 1, 1).map((p) => p.lord as string));
+/** Only the periods (at every level) that run during the match, from its start to its end. */
+function duringMatch(periods: DashaPeriod[], from: number, to: number): DashaPeriod[] {
+  return periods
+    .filter((p) => p.start < to && p.end > from)
+    .map((p) => ({ ...p, children: p.children ? duringMatch(p.children, from, to) : undefined }));
+}
+
+const HOUR_MS = 3_600_000;
 
 export function NakshatraDashaApp() {
   const { lang, t } = useI18n();
@@ -66,16 +72,19 @@ export function NakshatraDashaApp() {
   const [time, setTime] = useState("");
   /** The moment asked about; its periods are highlighted. */
   const [at, setAt] = useState<number | null>(null);
-  const [win, setWin] = useState<NakshatraWindow | null>(null);
+  /** The nakshatra the match starts in, then the next one if the Moon moves on during the match. */
+  const [wins, setWins] = useState<NakshatraWindow[]>([]);
+  const win = wins[0] ?? null;
+  const [hours, setHours] = useState<MatchHours>(MATCH_HOURS[0]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [access, setAccess] = useToolAccess("nak");
 
-  const show = (moment: number) =>
+  const show = (moment: number, h: MatchHours = hours) =>
     startTransition(async () => {
       setError(null);
-      const res = await getNakshatraWindow(moment);
+      const res = await getNakshatraWindow(moment, h);
       if (res.access) setAccess(res.access);
       if (!res.ok) {
         // Out of free tries: the access bar turns into the member sign-in.
@@ -86,26 +95,40 @@ export function NakshatraDashaApp() {
       setDate(parts.date);
       setTime(parts.time);
       setAt(moment);
-      setWin(res.window);
-      // The astrologer starts from the 81 periods: all nine groups open, deeper levels on a tap.
-      setOpen(allGroups(res.window.lord));
+      setHours(h);
+      setWins(res.windows);
+      // The dasha groups of the match open on their antar periods; deeper levels on a tap.
+      setOpen(new Set(res.windows.flatMap((w, wi) => duringMatch(nakshatraDashaTree(w.lord, w.start, w.end, 1), moment, moment + h * HOUR_MS).map((p) => `${wi}:${p.lord}`))));
       try {
         const url = new URL(window.location.href);
         url.searchParams.set("t", `${parts.date}T${parts.time}`);
+        url.searchParams.set("len", String(h));
         window.history.replaceState(null, "", url);
       } catch {}
     });
 
-  // A shared link (?t=2026-11-10T12:51:00, IST) opens that moment; otherwise the current one.
+  // A shared link (?t=2026-11-10T12:51:00&len=4, IST) opens that match; otherwise the current moment.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("t");
-    const [d, tm] = q?.split("T") ?? [];
-    show((d && tm && istToUtc(d, tm)) || Date.now());
+    const params = new URLSearchParams(window.location.search);
+    const [d, tm] = params.get("t")?.split("T") ?? [];
+    const len = Number(params.get("len"));
+    const h = (MATCH_HOURS as readonly number[]).includes(len) ? (len as MatchHours) : MATCH_HOURS[0];
+    show((d && tm && istToUtc(d, tm)) || Date.now(), h);
   }, []);
 
-  const tree = useMemo(() => (win ? nakshatraDashaTree(win.lord, win.start, win.end, LEVELS) : []), [win]);
+  const matchEnd = at === null ? null : at + hours * HOUR_MS;
+  /** Each nakshatra of the match: its full tree (for the 1–81 slot numbers) and the match's part of it. */
+  const sections = useMemo(
+    () =>
+      wins.map((w) => {
+        const full = nakshatraDashaTree(w.lord, w.start, w.end, LEVELS);
+        return { w, full, shown: at === null || matchEnd === null ? [] : duringMatch(full, at, matchEnd) };
+      }),
+    [wins, at, matchEnd],
+  );
+  const tree = useMemo(() => sections[0]?.full ?? [], [sections]);
   /** Slot numbers 1–81 of the second-level periods, as on the astrologer's sheet. */
-  const slotOf = (path: string[]) => {
+  const slotOf = (path: string[], tree: DashaPeriod[]) => {
     if (path.length !== 2) return null;
     const g = tree.findIndex((p) => p.lord === path[0]);
     const c = tree[g]?.children?.findIndex((p) => p.lord === path[1]) ?? -1;
@@ -152,7 +175,7 @@ export function NakshatraDashaApp() {
       return next;
     });
 
-  const row = (p: DashaPeriod, id: string, path: string[], depth: number) => {
+  const row = (p: DashaPeriod, id: string, path: string[], depth: number, full: DashaPeriod[]) => {
     const expandable = !!p.children?.length;
     const expanded = open.has(id);
     const running = at !== null && p.start <= at && at < p.end;
@@ -170,7 +193,7 @@ export function NakshatraDashaApp() {
           >
             {expandable ? (expanded ? <ChevronDown className="mt-0.5 h-4 w-4 sm:mt-0" aria-hidden /> : <ChevronRight className="mt-0.5 h-4 w-4 sm:mt-0" aria-hidden />) : <span />}
             <span className="font-semibold">
-              {slotOf(path) !== null && <span className="mr-2 inline-block w-6 text-right text-xs font-normal tabular-nums text-muted">{slotOf(path)}.</span>}
+              {slotOf(path, full) !== null && <span className="mr-2 inline-block w-6 text-right text-xs font-normal tabular-nums text-muted">{slotOf(path, full)}.</span>}
               {path.map(planet).join(" - ")}
               {depth === 0 && <span className="ml-2 text-xs font-normal text-muted">({n.years(DASHA_YEARS[p.lord])})</span>}
             </span>
@@ -192,7 +215,7 @@ export function NakshatraDashaApp() {
             )}
           </button>
         </li>
-        {expandable && expanded && p.children!.map((c) => row(c, `${id}-${c.lord}`, [...path, c.lord], depth + 1))}
+        {expandable && expanded && p.children!.map((c) => row(c, `${id}-${c.lord}`, [...path, c.lord], depth + 1, full))}
       </Fragment>
     );
   };
@@ -200,7 +223,7 @@ export function NakshatraDashaApp() {
   return (
     <div className="space-y-8">
       <ToolAccessBar access={access} freeHint={t.toolAccess.nowFree} />
-      <form onSubmit={submit} className="card grid gap-4 p-5 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end" data-testid="nak-form">
+      <form onSubmit={submit} className="card grid gap-4 p-5 sm:grid-cols-[1fr_1fr_1fr_auto_auto] sm:items-end" data-testid="nak-form">
         <div>
           <label htmlFor="nak-date" className="label">{n.date}</label>
           <input id="nak-date" type="date" required className="input" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -209,11 +232,19 @@ export function NakshatraDashaApp() {
           <label htmlFor="nak-time" className="label">{n.time}</label>
           <input id="nak-time" type="time" step={1} className="input" value={time} onChange={(e) => setTime(e.target.value)} />
         </div>
+        <div>
+          <label htmlFor="nak-len" className="label">{n.matchLength}</label>
+          <select id="nak-len" className="input" value={hours} onChange={(e) => setHours(Number(e.target.value) as MatchHours)}>
+            {MATCH_HOURS.map((h) => (
+              <option key={h} value={h}>{n.lengths[h]}</option>
+            ))}
+          </select>
+        </div>
         <button type="submit" className="btn-gold" disabled={pending}>{n.show}</button>
         <button type="button" className="btn-ghost" disabled={pending} onClick={() => show(Date.now())}>
           <Clock className="h-4 w-4" aria-hidden /> {n.now}
         </button>
-        <p className="text-xs text-muted sm:col-span-4">{n.timeHint}</p>
+        <p className="text-xs text-muted sm:col-span-5">{n.timeHint}</p>
       </form>
 
       {error && <p role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm">{error}</p>}
@@ -252,14 +283,16 @@ export function NakshatraDashaApp() {
               <PatternChip call={runningPair.call} label={callLabel} />
             </p>
           )}
-          <div className="flex flex-wrap gap-3">
-            <button type="button" className="btn-ghost" disabled={pending} onClick={() => show(win.start - 1)} data-testid="nak-prev">
-              <ChevronLeft className="h-4 w-4" aria-hidden /> {n.prev}
-            </button>
-            <button type="button" className="btn-ghost" disabled={pending} onClick={() => show(win.end)} data-testid="nak-next">
-              {n.next} <ChevronRight className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
+          {at !== null && matchEnd !== null && (
+            <p className="text-sm" data-testid="nak-match-span">
+              <span className="text-muted">{n.matchTime}:</span> <span className="font-semibold tabular-nums">{when(at)} — {when(matchEnd)}</span>
+            </p>
+          )}
+          {wins[1] && (
+            <p className="rounded-xl border border-sky-400/30 bg-sky-500/10 px-4 py-3 text-sm" data-testid="nak-change">
+              {n.changes(NAKSHATRA_NAMES[lang][wins[1].index], planet(wins[1].lord), when(wins[1].start))}
+            </p>
+          )}
         </section>
       )}
 
@@ -267,10 +300,7 @@ export function NakshatraDashaApp() {
         <section className="card p-5" aria-labelledby="nak-dasha" data-testid="nak-dasha">
           <h2 id="nak-dasha" className="text-2xl font-semibold">{n.breakdown}</h2>
           <p className="mt-1 text-sm text-muted">{n.breakdownHint}</p>
-          <div className="mb-4 mt-3 flex flex-wrap gap-2">
-            <button type="button" className="btn-ghost px-4 py-1.5 text-xs" onClick={() => setOpen(allGroups(win.lord))} data-testid="nak-open81">{n.open81}</button>
-            <button type="button" className="btn-ghost px-4 py-1.5 text-xs" onClick={() => setOpen(new Set())} data-testid="nak-close">{n.closeAll}</button>
-          </div>
+<div className="mt-3" />
           <div className={`hidden ${ROW_GRID} gap-2 border-b border-line px-3 pb-2 text-xs font-semibold tracking-wide text-muted uppercase sm:grid`} aria-hidden>
             <span />
             <span>{n.pattern.period}</span>
@@ -278,7 +308,16 @@ export function NakshatraDashaApp() {
             <span className="text-right">{n.pattern.length}</span>
             <span>{n.pattern.column}</span>
           </div>
-          <ul className="space-y-0.5">{tree.map((p) => row(p, p.lord, [p.lord], 0))}</ul>
+          {sections.map(({ w, full, shown }, wi) => (
+            <div key={w.start} data-testid="nak-section">
+              {sections.length > 1 && (
+                <h3 className="mt-4 mb-1 px-3 text-sm font-semibold text-gold-soft">
+                  {n.moonIn} {NAKSHATRA_NAMES[lang][w.index]} · {planet(w.lord)}
+                </h3>
+              )}
+              <ul className="space-y-0.5">{shown.map((p) => row(p, `${wi}:${p.lord}`, [p.lord], 0, full))}</ul>
+            </div>
+          ))}
         </section>
       )}
 

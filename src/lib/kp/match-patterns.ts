@@ -23,3 +23,7 @@ export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall
 export function matchPattern(dasha: DashaLord, antar: DashaLord): BatCall | null {
   return MATCH_PATTERNS[`${dasha}-${antar}`] ?? null;
 }
+
+/** Match lengths offered in Nakshatra Dasha: T20 (4 hours) and ODI (8 hours). */
+export const MATCH_HOURS = [4, 8] as const;
+export type MatchHours = (typeof MATCH_HOURS)[number];
