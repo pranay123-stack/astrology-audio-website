@@ -3,7 +3,7 @@ import { DASHA_ORDER } from "@/lib/kp/lords";
 import { matchPattern } from "@/lib/kp/match-patterns";
 
 describe("astrologer's match patterns (period running when play begins)", () => {
-  it("Ketu dasha, as given: Ketu/Ketu and Ketu/Shukra 2nd Bat Win, Sun and Rahu 1st Bat, Moon/Mars/Budha 2nd Bat, Jupiter and Shani no prediction", () => {
+  it("Ketu dasha, as given: Ketu/Ketu, Ketu/Shukra and Ketu/Budha 2nd Bat Win, Sun and Rahu 1st Bat, Moon/Mars 2nd Bat, Jupiter and Shani no prediction", () => {
     expect(DASHA_ORDER.map((antar) => [antar, matchPattern("Ke", antar)])).toEqual([
       ["Ke", "bat2Win"],
       ["Ve", "bat2Win"],
@@ -13,7 +13,7 @@ describe("astrologer's match patterns (period running when play begins)", () => 
       ["Ra", "bat1"],
       ["Ju", "none"],
       ["Sa", "none"],
-      ["Me", "bat2"],
+      ["Me", "bat2Win"],
     ]);
   });
 

@@ -17,7 +17,7 @@ export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall
   "Ke-Ra": "bat1",
   "Ke-Ju": "none",
   "Ke-Sa": "none",
-  "Ke-Me": "bat2",
+  "Ke-Me": "bat2Win", // 2026-12-28: "whenever Ketu/Mercury comes in running match time, 2nd Bat wins" (Aries, Leo, Sagittarius = all three Ketu nakshatras)
 };
 
 export function matchPattern(dasha: DashaLord, antar: DashaLord): BatCall | null {
