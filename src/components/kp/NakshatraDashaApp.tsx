@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, MinusCircle, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy, XCircle } from "lucide-react";
-import { listMatches, matchResults, readMatch, refreshOdds, type PredictionRecord, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
+import { BarChart3, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, MinusCircle, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy, XCircle } from "lucide-react";
+import { listMatches, matchResults, predictionAccuracy, readMatch, refreshOdds, type Accuracy, type PredictionRecord, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
 import { cardWindow, espnDates, espnFixtures, ESPN_HEADER_URL, ESPN_SUMMARY_URL, matchCard, playableMatches, withToss, type MatchCard } from "@/lib/odds/espn-parse";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
@@ -10,6 +10,7 @@ import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } fro
 import type { BatCall } from "@/lib/kp/match-patterns";
 import { OTHER_WIN_PERCENT, PICK_WIN_PERCENT, otherSide, repick, type Side } from "@/lib/kp/match-verdict";
 import { useI18n } from "@/lib/i18n/client";
+import { periodRange, type AccuracyPeriod } from "@/lib/kp/accuracy";
 
 /** Dasha → antar → pratyantar → sookshma (administrator's table). */
 const LEVELS = 4;
@@ -113,6 +114,7 @@ export function NakshatraDashaApp() {
   const [records, setRecords] = useState<Record<string, PredictionRecord>>({});
   /** The finished match whose result is shown. */
   const [resultKey, setResultKey] = useState<string | null>(null);
+  const [showAccuracy, setShowAccuracy] = useState(false);
   const [access, setAccess] = useToolAccess("nak");
   const detailRef = useRef<HTMLDivElement>(null);
 
@@ -264,7 +266,13 @@ export function NakshatraDashaApp() {
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold-soft"><Radio className="h-5 w-5" aria-hidden /></span>
             <div>
-              <h2 id="nak-matches-title" className="text-xl font-semibold">{r.listTitle}</h2>
+              <h2 id="nak-matches-title" className="text-xl font-semibold" data-testid="nak-list-title">
+                {(() => {
+                  if (!day || !now) return r.listTitle;
+                  const offset = Math.round((dayRange(day).from - dayRange(localDay(now)).from) / (24 * HOUR_MS));
+                  return offset === 0 ? r.listTitle : offset === -1 ? r.yesterdayTitle : offset === 1 ? r.tomorrowTitle : r.dayTitle(dayTitle(day));
+                })()}
+              </h2>
               <p className="text-sm text-muted" data-testid="nak-day">
                 {dayTitle(day)}
                 {zone && <span> · {r.timesIn(zone)}</span>}
@@ -288,12 +296,22 @@ export function NakshatraDashaApp() {
             />
             <button type="button" className="btn-ghost" onClick={() => shiftDay(1)} aria-label={r.nextDay}><ChevronRight className="h-4 w-4" aria-hidden /></button>
 
+            <button
+              type="button"
+              className={`btn-ghost ${showAccuracy ? "border-gold text-gold-soft" : ""}`}
+              aria-expanded={showAccuracy}
+              onClick={() => setShowAccuracy((v) => !v)}
+              data-testid="nak-accuracy-toggle"
+            >
+              <BarChart3 className="h-4 w-4" aria-hidden /> {r.accuracyButton}
+            </button>
             <button type="button" className="btn-ghost" disabled={loading || !day} onClick={() => day && load(day)} data-testid="nak-refresh">
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden /> {r.refresh}
             </button>
           </div>
         </div>
         <p className="text-xs text-muted">{r.window}</p>
+        {showAccuracy && <AccuracyPanel />}
 
         {!list && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {r.loadingList}</p>}
         {list && !list.ok && <p role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm">{list.error}</p>}
@@ -389,6 +407,90 @@ export function NakshatraDashaApp() {
           <p key={i}>{line}</p>
         ))}
       </section>
+    </div>
+  );
+}
+
+/** Prediction accuracy (pass %) by league and overall, for a week, a month or all time. */
+function AccuracyPanel() {
+  const { t } = useI18n();
+  const r = t.nakDasha.read;
+  const [period, setPeriod] = useState<AccuracyPeriod>("thisWeek");
+  const [data, setData] = useState<Accuracy | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setData(undefined);
+    void predictionAccuracy(periodRange(period, new Date()))
+      .catch(() => null)
+      .then((a) => live && setData(a));
+    return () => {
+      live = false;
+    };
+  }, [period]);
+  const periods: AccuracyPeriod[] = ["thisWeek", "lastWeek", "thisMonth", "lastMonth", "all"];
+  const pct = (p: number | null) => (p === null ? "—" : `${p}%`);
+  return (
+    <div className="space-y-4 rounded-2xl border border-gold/30 bg-gold/5 p-4 sm:p-5" data-testid="nak-accuracy">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><BarChart3 className="h-5 w-5 text-gold-soft" aria-hidden /> {r.accuracyTitle}</h3>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={r.accuracyTitle}>
+          {periods.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={`chip ${p === period ? "bg-gold text-navy" : "bg-white/10"}`}
+              aria-pressed={p === period}
+              onClick={() => setPeriod(p)}
+              data-testid={`nak-accuracy-${p}`}
+            >
+              {r.periods[p]}
+            </button>
+          ))}
+        </div>
+      </div>
+      {data === undefined ? (
+        <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {r.reading}</p>
+      ) : !data || data.overall.pass + data.overall.fail === 0 ? (
+        <p className="text-sm text-muted" data-testid="nak-accuracy-empty">{r.accuracyEmpty}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-2" data-testid="nak-accuracy-overall">
+            <p>
+              <span className="text-xs tracking-wide text-muted uppercase">{r.overall}</span>
+              <span className="block text-4xl font-bold tabular-nums text-emerald-300">{pct(data.overall.percent)}</span>
+            </p>
+            <p className="pb-1 text-sm">
+              <span className="font-semibold text-emerald-300">✓ {data.overall.pass} {r.pass}</span> · <span className="font-semibold text-red-400">✗ {data.overall.fail} {r.fail}</span>
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="nak-accuracy-table">
+              <thead className="text-left text-xs text-muted uppercase">
+                <tr>
+                  <th className="py-2 pr-3 font-medium">{r.leagueCol}</th>
+                  <th className="px-3 py-2 text-right font-medium">{r.predictionsCol}</th>
+                  <th className="px-3 py-2 text-right font-medium">✓ {r.pass}</th>
+                  <th className="px-3 py-2 text-right font-medium">✗ {r.fail}</th>
+                  <th className="py-2 pl-3 text-right font-medium">{r.accuracyCol}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.leagues.map((l) => (
+                  <tr key={l.league} className="border-t border-line">
+                    <td className="py-2 pr-3">{l.league}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{l.pass + l.fail}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">{l.pass}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-red-400">{l.fail}</td>
+                    <td className="py-2 pl-3 text-right font-semibold tabular-nums">{pct(l.percent)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted">{r.accuracyNote}</p>
+        </>
+      )}
     </div>
   );
 }

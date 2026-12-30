@@ -8,13 +8,14 @@ import { liveMarket, lockedFavourite, predictMatch, type AdminDetail, type Marke
 import type { Side } from "@/lib/kp/match-verdict";
 import { espnMatch, espnMatches, type Match } from "@/lib/odds/espn";
 import { cardWindow, FORMAT_HOURS, matchCard, withToss, type MatchCard } from "@/lib/odds/espn-parse";
-import { predictionsFor, type PredictionRecord } from "@/lib/odds/predictions";
+import { predictionsFor, settledBetween, type PredictionRecord } from "@/lib/odds/predictions";
+import { summarizeAccuracy, type Accuracy } from "@/lib/kp/accuracy";
 import { recordedTosses, recordedTossesBetween } from "@/lib/odds/toss-store";
 import { rateLimit } from "@/lib/rate-limit";
 
 const HOUR_MS = 3_600_000;
 
-export type { AdminDetail, Market, MatchCard, MatchReading, PredictionRecord };
+export type { Accuracy, AdminDetail, Market, MatchCard, MatchReading, PredictionRecord };
 
 export type ListResponse =
   | { ok: true; matches: MatchCard[]; admin: boolean; now: number }
@@ -179,4 +180,14 @@ export async function matchResults(events: string[]): Promise<Record<string, Pre
   if (!parsed.success) return {};
   if (!rateLimit(`nakresults:${await clientIp()}`, 120, 10 * 60 * 1000).ok) return {};
   return predictionsFor(parsed.data);
+}
+
+const Span = z.object({ from: z.number().finite(), to: z.number().finite() }).refine((r) => r.to > r.from && r.to - r.from <= 400 * 24 * HOUR_MS);
+
+/** Prediction accuracy by league and overall, for matches that started in this span (free). */
+export async function predictionAccuracy(span: { from: number; to: number }): Promise<Accuracy | null> {
+  const parsed = Span.safeParse(span);
+  if (!parsed.success) return null;
+  if (!rateLimit(`nakaccuracy:${await clientIp()}`, 60, 10 * 60 * 1000).ok) return null;
+  return summarizeAccuracy(await settledBetween(parsed.data.from, parsed.data.to));
 }

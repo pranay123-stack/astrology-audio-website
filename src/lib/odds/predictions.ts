@@ -136,3 +136,20 @@ export async function settlePrediction(event: string, winner: string | null, res
     .is("result", null);
   if (error) console.error("match_prediction settle failed", error.message);
 }
+
+/** The settled records of matches that started in this span (for the accuracy table). */
+export async function settledBetween(fromMs: number, toMs: number): Promise<PredictionRecord[]> {
+  if (!enabled()) return [];
+  const { data, error } = await createServiceClient()
+    .from("match_prediction")
+    .select(COLUMNS)
+    .not("result", "is", null)
+    .gte("start_at", new Date(fromMs).toISOString())
+    .lt("start_at", new Date(toMs).toISOString())
+    .limit(5000);
+  if (error) {
+    console.error("match_prediction read failed", error.message);
+    return [];
+  }
+  return (data as Row[]).map(fromRow);
+}

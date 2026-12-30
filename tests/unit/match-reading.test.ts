@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { periodRange, summarizeAccuracy } from "@/lib/kp/accuracy";
 import events from "../fixtures/odds/cricket-events-2026-12-30.json";
 import adelaideStars from "../fixtures/odds/bbl-adelaide-stars-odds-2026-12-30.json";
 import { isInternational, marketPrices, pickEvent, teamScore, type OddsBookmaker, type OddsEvent } from "@/lib/odds/match";
@@ -258,5 +259,36 @@ describe("results: the winner from ESPN, and pass / fail against the recorded pr
     expect(resultOf("Sydney Thunder", byTeams("Perth Scorchers").winner ?? null)).toBe("pass");
     expect(resultOf("Perth Scorchers", byTeams("Perth Scorchers").winner ?? null)).toBe("fail");
     expect(resultOf("Colombo Cricket Club", null)).toBe("no_result");
+  });
+});
+
+describe("prediction accuracy by league and overall", () => {
+  it("counts pass and fail per league, leaves out no-result matches", () => {
+    const a = summarizeAccuracy([
+      { leagueName: "Big Bash League", result: "pass" },
+      { leagueName: "Big Bash League", result: "pass" },
+      { leagueName: "Big Bash League", result: "fail" },
+      { leagueName: "New Zealand Domestic Twenty20", result: "fail" },
+      { leagueName: "New Zealand Domestic Twenty20", result: "no_result" },
+    ]);
+    expect(a.overall).toEqual({ league: "", pass: 2, fail: 2, percent: 50 });
+    expect(a.leagues).toEqual([
+      { league: "Big Bash League", pass: 2, fail: 1, percent: 67 },
+      { league: "New Zealand Domestic Twenty20", pass: 0, fail: 1, percent: 0 },
+    ]);
+    expect(summarizeAccuracy([]).overall.percent).toBeNull();
+  });
+
+  it("weeks run Monday to Sunday and months from the 1st, in the viewer's calendar", () => {
+    // Wednesday 30 December 2026, 20:00 local time.
+    const now = new Date(2026, 11, 30, 20, 0);
+    const day = (ms: number) => new Date(ms).toDateString();
+    expect(day(periodRange("thisWeek", now).from)).toBe("Mon Dec 28 2026");
+    expect(day(periodRange("thisWeek", now).to)).toBe("Mon Jan 04 2027");
+    expect(day(periodRange("lastWeek", now).from)).toBe("Mon Dec 21 2026");
+    expect(day(periodRange("thisMonth", now).from)).toBe("Tue Dec 01 2026");
+    expect(day(periodRange("lastMonth", now).to)).toBe("Tue Dec 01 2026");
+    // A Sunday still belongs to the week that began the Monday before.
+    expect(day(periodRange("thisWeek", new Date(2027, 0, 3, 23, 0)).from)).toBe("Mon Dec 28 2026");
   });
 });
