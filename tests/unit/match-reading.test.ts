@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import events from "../fixtures/odds/cricket-events-2026-12-30.json";
 import adelaideStars from "../fixtures/odds/bbl-adelaide-stars-odds-2026-12-30.json";
 import { isInternational, marketPrices, pickEvent, teamScore, type OddsBookmaker, type OddsEvent } from "@/lib/odds/match";
-import { matchVerdict } from "@/lib/kp/match-verdict";
+import { astroPick, repick, matchVerdict, OTHER_WIN_PERCENT, PICK_WIN_PERCENT } from "@/lib/kp/match-verdict";
 import header30 from "../fixtures/espn/header-2026-12-30.json";
 import header28 from "../fixtures/espn/header-2026-12-28.json";
 import aucklandBat from "../fixtures/espn/summary-auckland-bat.json";
@@ -159,5 +159,41 @@ describe("the toss from ESPN", () => {
   it("the pattern waits for the toss to name a team", () => {
     expect(matchVerdict({ call: "bat2Win", batFirst: null, favourite: null, international: false })).toEqual({ patternSide: null, ruleSide: null, side: null, agreement: "none" });
     expect(matchVerdict({ call: "bat2Win", batFirst: null, favourite: 1, international: false }).agreement).toBe("rule");
+  });
+});
+
+describe("astroPick: the astrologer's team gets 65%, the other 35%; odds only label favourite / non-favourite", () => {
+  it("the percentages add up", () => {
+    expect([PICK_WIN_PERCENT, OTHER_WIN_PERCENT]).toEqual([65, 35]);
+  });
+  it("the pattern names the team once the toss is known, even against the odds", () => {
+    // 2nd Bat Win, team 1 bats first: team 2 is his team, whatever the market says.
+    expect(astroPick({ call: "bat2Win", batFirst: 1, favourite: 2 })).toEqual({ status: "pick", team: 2, source: "pattern" });
+    expect(astroPick({ call: "bat1", batFirst: 2, favourite: null })).toEqual({ status: "pick", team: 2, source: "pattern" });
+  });
+  it("a pattern without the toss waits for it", () => {
+    expect(astroPick({ call: "bat2", batFirst: null, favourite: 1 })).toEqual({ status: "toss" });
+  });
+  it("with no pattern for the time, the odds decide: the non-favourite gets 65%", () => {
+    expect(astroPick({ call: null, batFirst: 1, favourite: 1 })).toEqual({ status: "pick", team: 2, source: "odds" });
+    expect(astroPick({ call: "none", batFirst: null, favourite: 2 })).toEqual({ status: "pick", team: 1, source: "odds" });
+  });
+  it("no pattern and no odds: no prediction", () => {
+    expect(astroPick({ call: null, batFirst: null, favourite: null })).toEqual({ status: "none" });
+  });
+});
+
+describe("repick: the live odds move only the picks that came from the odds", () => {
+  it("a pattern pick stays when the favourite changes", () => {
+    const p = { status: "pick", team: 2, source: "pattern" } as const;
+    expect(repick(p, 2)).toBe(p);
+  });
+  it("an odds pick follows the new favourite", () => {
+    expect(repick({ status: "pick", team: 2, source: "odds" }, 2)).toEqual({ status: "pick", team: 1, source: "odds" });
+    expect(repick({ status: "none" }, 1)).toEqual({ status: "pick", team: 2, source: "odds" });
+    expect(repick({ status: "pick", team: 2, source: "odds" }, null)).toEqual({ status: "none" });
+  });
+  it("waiting for the toss is not changed by the odds", () => {
+    expect(repick({ status: "toss" }, 1)).toEqual({ status: "toss" });
   });
 });

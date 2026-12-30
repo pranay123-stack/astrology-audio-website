@@ -10,6 +10,8 @@ const BASE = "https://api.the-odds-api.com/v4";
 /** Australian and UK books cover the leagues the astrologer follows (BBL, IPL, PSL, The Hundred …). */
 const REGIONS = "au,uk";
 const TIMEOUT_MS = 8000;
+/** Match-winner prices are fetched at most this often per match (each fetch costs 2 credits). */
+export const ODDS_TTL_MS = 5 * 60_000;
 
 const cache = new Map<string, { at: number; value: unknown }>();
 
@@ -67,7 +69,7 @@ export async function lookupMarket(team1: string, team2: string, atUtcMs: number
       const data = await getJson<{ bookmakers?: OddsBookmaker[] }>(
         `/sports/${event.sport_key}/events/${event.id}/odds`,
         { regions: REGIONS, markets: "h2h", oddsFormat: "decimal" },
-        2 * 60_000,
+        ODDS_TTL_MS,
       );
       market = marketPrices(data.bookmakers ?? [], event.home_team, event.away_team);
     }

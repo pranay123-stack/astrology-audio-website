@@ -7,7 +7,7 @@ import { nakshatraDashaTree } from "@/lib/kp/lords";
 import { getAdmin } from "@/lib/auth/admin";
 import { getToolAccess, spendTry, type ToolAccess } from "@/lib/auth/tool-access";
 import { matchPattern, type BatCall } from "@/lib/kp/match-patterns";
-import { matchVerdict, type Side, type Verdict } from "@/lib/kp/match-verdict";
+import { astroPick, matchVerdict, type AstroPick, type Side, type Verdict } from "@/lib/kp/match-verdict";
 import { espnMatch, espnMatches, espnToss, type Match } from "@/lib/odds/espn";
 import { battingFirst, FORMAT_HOURS, matchCard, parseToss, type MatchCard } from "@/lib/odds/espn-parse";
 import { lookupMarket } from "@/lib/odds/the-odds-api";
@@ -17,7 +17,10 @@ const HOUR_MS = 3_600_000;
 
 export type { MatchCard };
 
-/** What every visitor sees: the teams, the reading and the market, never the dasha periods. */
+/**
+ * What every visitor sees: the two teams, which one the odds make favourite, and the astrologer's
+ * team (65%; the other 35%). Never the dasha, the pattern, the toss or the odds prices.
+ */
 export interface MatchReading {
   at: number;
   hours: number;
@@ -25,25 +28,27 @@ export interface MatchReading {
   format: "T20" | "ODI";
   /** ESPN's names: home, away. */
   teams: [string, string];
-  /** Side 1 or 2 (of `teams`) batting first, from the toss; null until the toss is known. */
-  batFirst: Side | null;
-  toss: { status: "error" } | { status: "found"; text: string | null };
-  /** The pattern of the period running when play begins (null: none given for that period yet). */
-  call: BatCall | null;
-  verdict: Verdict;
-  /** Side 1 or 2 the market makes favourite (lower odds). */
-  favourite: Side | null;
-  international: boolean;
-  market:
-    | { status: "off" | "notFound" | "error" }
-    | { status: "found"; sportTitle: string; names: [string, string]; prices: [number, number] | null; books: number; checkedAt: number };
+  /** Side 1 or 2 (of `teams`) with the lower live match-winner odds; null without odds. */
+  oddsFavourite: Side | null;
+  pick: AstroPick;
 }
 
-/** For the administrator only: the nakshatra(s) of the match and the pattern of each main period. */
+export type Market =
+  | { status: "off" | "notFound" | "error" }
+  | { status: "found"; sportTitle: string; names: [string, string]; prices: [number, number] | null; books: number; checkedAt: number };
+
+/** For the administrator only: the Nakshatra Dasha of the match, its pattern and the toss. */
 export interface AdminDetail {
   windows: NakshatraWindow[];
   /** "Ke-Me" → its call, for the main periods that run in these nakshatras. */
   calls: Record<string, BatCall>;
+  /** The pattern of the period running when play begins. */
+  call: BatCall | null;
+  batFirst: Side | null;
+  toss: { status: "error" } | { status: "found"; text: string | null };
+  verdict: Verdict;
+  /** The live match-winner odds. */
+  market: Market;
 }
 
 export type ListResponse =
@@ -76,7 +81,8 @@ export async function listMatches(range: { from: number; to: number }): Promise<
   const { from, to } = parsed.data;
   if (!admin && (from > now + 36 * HOUR_MS || to < now - 36 * HOUR_MS)) return { ok: false, error: "Only today's matches are shown." };
   try {
-    return { ok: true, matches: (await espnMatches(from, to)).map(matchCard), admin, now };
+    // League matches only: the favourite rule is for them.
+    return { ok: true, matches: (await espnMatches(from, to)).filter((m) => !m.international).map(matchCard), admin, now };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     console.error("match list failed", detail);
@@ -129,6 +135,7 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
     fromBrowser = !!m;
   }
   if (!m) return { ok: false, error: "This match could not be found. Please reload the list." };
+  if (m.international) return { ok: false, error: "Predictions are given for league matches only." };
 
   const isAdmin = !!(await getAdmin());
   const c = matchCard(m);
@@ -139,6 +146,17 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
   const gate = isAdmin ? { ok: true, access: await getToolAccess("nak") } : await spendTry("nak");
   if (!gate.ok) return { ok: false, locked: true, error: "Your free tries are used up. Sign in as a member to continue.", access: gate.access };
 
+  // The market favourite from the live match-winner odds (finding the match is free; its prices
+  // cost credits and are cached for two minutes).
+  const lookup = await lookupMarket(m.home, m.away, m.startMs, true);
+  const market: Market =
+    lookup.status === "found"
+      ? { status: "found", sportTitle: lookup.sportTitle, names: lookup.names, prices: lookup.prices, books: lookup.books, checkedAt: lookup.checkedAt }
+      : { status: lookup.status };
+  const favourite: Side | null =
+    market.status === "found" && market.prices && market.prices[0] !== market.prices[1] ? (market.prices[0] < market.prices[1] ? 1 : 2) : null;
+
+  // The Nakshatra Dasha of the match, its pattern and the toss: they name the astrologer's team.
   let windows: NakshatraWindow[];
   try {
     windows = [nakshatraWindow(m.startMs)];
@@ -152,50 +170,65 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
   const start = m.startMs;
   const running = nakshatraDashaTree(first.lord, first.start, first.end, 1).find((p) => p.start <= start && start < p.end);
   const call = running ? matchPattern(first.lord, running.lord) : null;
-
-  // The toss (ESPN, free) and, for league matches, the market favourite (finding the match is
-  // free; its prices cost credits, so international matches skip them).
+  const match = m;
   const browserToss = () => {
     const t = parseToss({ notes: parsed.data.browser?.tossNote ? [{ type: "toss", text: parsed.data.browser.tossNote }] : [] });
-    return { status: "found" as const, toss: t, battingFirst: t ? battingFirst(t, m.home, m.away) : null };
+    return { status: "found" as const, toss: t, battingFirst: t ? battingFirst(t, match.home, match.away) : null };
   };
-  const [toss, lookup] = await Promise.all([
-    fromBrowser ? Promise.resolve(browserToss()) : espnToss(m).then((r) => (r.status === "error" && parsed.data.browser ? browserToss() : r)),
-    lookupMarket(m.home, m.away, m.startMs, !m.international),
-  ]);
-  const market: MatchReading["market"] =
-    lookup.status === "found"
-      ? { status: "found", sportTitle: lookup.sportTitle, names: lookup.names, prices: lookup.prices, books: lookup.books, checkedAt: lookup.checkedAt }
-      : { status: lookup.status };
-  const favourite: Side | null =
-    market.status === "found" && market.prices && market.prices[0] !== market.prices[1] ? (market.prices[0] < market.prices[1] ? 1 : 2) : null;
+  const toss = fromBrowser ? browserToss() : await espnToss(m).then((r) => (r.status === "error" && parsed.data.browser ? browserToss() : r));
   const batFirst: Side | null = toss.status === "found" && toss.battingFirst ? (toss.battingFirst === m.home ? 1 : 2) : null;
-  const verdict = matchVerdict({ call, batFirst, favourite, international: m.international });
-
+  const calls: Record<string, BatCall> = {};
+  for (const w of windows)
+    for (const p of nakshatraDashaTree(w.lord, w.start, w.end, 1)) {
+      const cl = matchPattern(w.lord, p.lord);
+      if (cl) calls[`${w.lord}-${p.lord}`] = cl;
+    }
   const reading: MatchReading = {
     at: m.startMs,
     hours: m.hours,
     leagueName: m.leagueName,
     format: m.format,
     teams: [m.home, m.away],
+    oddsFavourite: favourite,
+    pick: astroPick({ call, batFirst, favourite }),
+  };
+  if (!isAdmin) return { ok: true, reading, admin: null, access: gate.access };
+  const admin: AdminDetail = {
+    windows,
+    calls,
+    call,
     batFirst,
     toss: toss.status === "found" ? { status: "found", text: toss.toss ? `${toss.toss.winner}, elected to ${toss.toss.choice} first` : null } : { status: "error" },
-    call,
-    verdict,
-    favourite,
-    international: m.international,
+    verdict: matchVerdict({ call, batFirst, favourite, international: false }),
     market,
   };
-
-  let admin: AdminDetail | null = null;
-  if (isAdmin) {
-    const calls: Record<string, BatCall> = {};
-    for (const w of windows)
-      for (const p of nakshatraDashaTree(w.lord, w.start, w.end, 1)) {
-        const cl = matchPattern(w.lord, p.lord);
-        if (cl) calls[`${w.lord}-${p.lord}`] = cl;
-      }
-    admin = { windows, calls };
-  }
   return { ok: true, reading, admin, access: gate.access };
+}
+
+const OddsPick = z.object({ home: z.string().min(1).max(120), away: z.string().min(1).max(120), startMs: z.number().int() });
+
+export type OddsResponse = { ok: true; oddsFavourite: Side | null; market: Market | null } | { ok: false };
+
+/**
+ * The live odds favourite again, for a prediction already open on the page. Spends no free try:
+ * it only says which team the odds make favourite (the administrator also gets the prices).
+ * Prices are cached per match, so many visitors cost one fetch every few minutes.
+ */
+export async function refreshOdds(input: z.input<typeof OddsPick>): Promise<OddsResponse> {
+  const parsed = OddsPick.safeParse(input);
+  if (!parsed.success) return { ok: false };
+  const { home, away, startMs } = parsed.data;
+  const now = Date.now();
+  // Only around a match that has started or is about to (an 8-hour one-day match plus delays).
+  if (startMs > now + HOUR_MS || startMs < now - 12 * HOUR_MS) return { ok: false };
+  if (!rateLimit(`nakodds:${await clientIp()}`, 60, 60 * 60 * 1000).ok) return { ok: false };
+  const lookup = await lookupMarket(home, away, startMs, true);
+  const market: Market =
+    lookup.status === "found"
+      ? { status: "found", sportTitle: lookup.sportTitle, names: lookup.names, prices: lookup.prices, books: lookup.books, checkedAt: lookup.checkedAt }
+      : { status: lookup.status };
+  const oddsFavourite: Side | null =
+    market.status === "found" && market.prices && market.prices[0] !== market.prices[1] ? (market.prices[0] < market.prices[1] ? 1 : 2) : null;
+  const isAdmin = !!(await getAdmin());
+  return { ok: true, oddsFavourite, market: isAdmin ? market : null };
 }

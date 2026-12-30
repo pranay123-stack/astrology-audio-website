@@ -3,6 +3,10 @@ import type { BatCall } from "./match-patterns";
 /** Team 1 or Team 2, as the visitor entered them. */
 export type Side = 1 | 2;
 
+/** The astrologer's figures: the team he names wins 65%, the other team 35%. */
+export const PICK_WIN_PERCENT = 65;
+export const OTHER_WIN_PERCENT = 100 - PICK_WIN_PERCENT;
+
 export const otherSide = (s: Side): Side => (s === 1 ? 2 : 1);
 
 /** How the two readings relate: both point to one team, only one gives a team, they differ, or neither. */
@@ -35,4 +39,30 @@ export function matchVerdict(input: { call: BatCall | null; batFirst: Side | nul
   if (patternSide !== null) return { patternSide, ruleSide, side: patternSide, agreement: "pattern" };
   if (ruleSide !== null) return { patternSide, ruleSide, side: ruleSide, agreement: "rule" };
   return { patternSide, ruleSide, side: null, agreement: "none" };
+}
+
+/**
+ * The astrologer's team (65%; the other team 35%). It comes from the Nakshatra Dasha pattern once the
+ * toss says who bats first, and may be the odds favourite or the non-favourite. When no pattern is
+ * given for the time, from the market rule (the odds favourite loses).
+ * - `toss`: a pattern is given but the toss is not known yet, so it cannot name a team.
+ * - `none`: no pattern and no odds.
+ */
+export type AstroPick = { status: "pick"; team: Side; source: "pattern" | "odds" } | { status: "toss" } | { status: "none" };
+
+export function astroPick(input: { call: BatCall | null; batFirst: Side | null; favourite: Side | null }): AstroPick {
+  const v = matchVerdict({ ...input, international: false });
+  if (v.patternSide !== null) return { status: "pick", team: v.patternSide, source: "pattern" };
+  if (input.call !== null && input.call !== "none" && input.batFirst === null) return { status: "toss" };
+  if (v.ruleSide !== null) return { status: "pick", team: v.ruleSide, source: "odds" };
+  return { status: "none" };
+}
+
+/**
+ * The pick after the odds change: a pattern pick (or a wait for the toss) stays as it is; a pick
+ * from the odds follows the new favourite, and with no odds there is none.
+ */
+export function repick(pick: AstroPick, favourite: Side | null): AstroPick {
+  if (pick.status === "toss" || (pick.status === "pick" && pick.source === "pattern")) return pick;
+  return favourite === null ? { status: "none" } : { status: "pick", team: otherSide(favourite), source: "odds" };
 }

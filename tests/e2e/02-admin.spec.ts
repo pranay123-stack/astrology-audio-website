@@ -854,17 +854,31 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   const card = (teams: string) => page.getByTestId("nak-match").filter({ hasText: teams });
   // Today's T20 and one-day matches as boxes (Tests and first-class matches are left out).
   await expect(card("Northern Districts vs Central Districts")).toBeVisible();
+  // Only league matches are listed: international ones never appear.
   await expect(card("Australia vs New Zealand")).toHaveCount(0);
+  await expect(card("Indonesia Women vs Philippines Women")).toHaveCount(0);
+  await expect(card("South Africa Women vs India Women")).toHaveCount(0);
   // Before the toss the box says when the prediction opens; a finished match has none.
-  await expect(card("Indonesia Women vs Philippines Women").filter({ hasText: "Upcoming" }).getByTestId("nak-closed")).toContainText("Prediction opens at");
-  await expect(card("Indonesia Women vs Philippines Women").filter({ hasText: "Ended" }).getByTestId("nak-closed")).toContainText("Match ended");
-  // A live match: who bats first comes from the toss, with no form to fill.
+  await expect(card("Perth Scorchers vs Sydney Thunder").getByTestId("nak-closed")).toContainText("Prediction opens at");
+  await expect(card("Northern Districts Women vs Central Districts Women").getByTestId("nak-closed")).toContainText("Match ended");
+  // A live match: the visitor sees the teams and the market reading only.
   await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
   await expect(page.getByTestId("nak-result")).toBeVisible();
-  await expect(page.getByTestId("nak-toss-line")).toContainText("Northern Districts, elected to field first");
-  await expect(page.getByTestId("nak-bat-first")).toContainText("Central Districts bats first");
-  // No odds key on the e2e site: the market reading says so. Visitors never see the dasha periods.
-  await expect(page.getByTestId("nak-market-line")).toContainText("not connected");
+  await expect(page.getByTestId("nak-teams")).toContainText("Northern Districts");
+  // The visitor sees the two teams' chances (65% / 35%) or, when no pattern is given for the time
+  // (the recording is time-shifted and the e2e site has no odds key), that there is no prediction.
+  // Never the dasha, the pattern, the toss or the odds.
+  await expect(page.getByTestId("nak-pick").or(page.getByTestId("nak-no-pick"))).toBeVisible();
+  if (await page.getByTestId("nak-pick").isVisible()) {
+    await expect(page.getByTestId("nak-pick-percent")).toHaveText("65%");
+    await expect(page.getByTestId("nak-other-percent")).toHaveText("35%");
+    // No odds key on the e2e site, so neither team has a favourite label.
+    await expect(page.getByTestId("nak-pick-label")).toContainText("Odds not available");
+  } else {
+    await expect(page.getByTestId("nak-no-pick")).toContainText("no prediction");
+  }
+  await expect(page.getByTestId("nak-toss-line")).toHaveCount(0);
+  await expect(page.getByTestId("nak-market-line")).toHaveCount(0);
   await expect(page.getByTestId("nak-admin")).toHaveCount(0);
   await expect(page.getByTestId("nak-row")).toHaveCount(0);
   await expect(page.getByTestId("tool-tries-left")).toHaveText("Free tries left: 2 of 3");
@@ -872,10 +886,10 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
   await expect(page.getByTestId("tool-tries-left")).toHaveText("Free tries left: 2 of 3");
   await card("Canterbury vs Auckland").filter({ hasNotText: "Women" }).getByTestId("nak-show").click();
-  await expect(page.getByTestId("nak-bat-first")).toContainText("Auckland bats first");
+  await expect(page.getByTestId("nak-teams")).toContainText("Auckland");
   await expect(page.getByTestId("tool-tries-left")).toHaveText("Free tries left: 1 of 3");
   await card("Otago vs Wellington").filter({ hasNotText: "Women" }).getByTestId("nak-show").click();
-  await expect(page.getByTestId("nak-bat-first")).toContainText("Otago bats first");
+  await expect(page.getByTestId("nak-teams")).toContainText("Otago");
   // No tries left: the tool asks for the member sign-in and refuses on the server.
   const locked = page.getByTestId("tool-locked");
   await expect(locked).toContainText("Your free tries are used up");
@@ -895,12 +909,18 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   await login(page);
   await gotoReady(page, "/nakshatra-dasha");
   await expect(page.getByTestId("tool-member")).toContainText("Member access");
-  // The administrator can open finished matches too, and sees the full Nakshatra Dasha.
-  await card("Indonesia Women vs Philippines Women").filter({ hasText: "Ended" }).getByTestId("nak-show").click();
-  await expect(page.getByTestId("nak-bat-first")).toContainText("Indonesia Women bats first");
+  // The administrator sees the toss, the pattern and the full Nakshatra Dasha.
+  await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
+  await expect(page.getByTestId("nak-toss-line")).toContainText("Northern Districts, elected to field first");
+  await expect(page.getByTestId("nak-bat-first")).toContainText("Central Districts bats first");
+  await expect(page.getByTestId("nak-market-line")).toContainText("not connected");
   await expect(page.getByTestId("nak-admin")).toBeVisible();
   await expect(page.getByTestId("nak-name")).toBeVisible();
   await expect(page.getByTestId("nak-row").first()).toBeVisible();
+  // Finished matches stay open to the administrator.
+  await card("Northern Districts Women vs Central Districts Women").getByTestId("nak-show").click();
+  await expect(page.getByTestId("nak-teams")).toContainText("Northern Districts Women");
+  await expect(page.getByTestId("nak-admin")).toBeVisible();
   await gotoReady(page, "/admin/members");
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
   await expect(page.getByText("not available in local mode")).toBeVisible();

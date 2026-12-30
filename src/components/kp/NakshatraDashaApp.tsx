@@ -2,17 +2,19 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy } from "lucide-react";
-import { listMatches, readMatch, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
+import { listMatches, readMatch, refreshOdds, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
 import { espnDates, espnFixtures, ESPN_HEADER_URL, ESPN_SUMMARY_URL, matchCard, playableMatches, type MatchCard } from "@/lib/odds/espn-parse";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
 import type { BatCall } from "@/lib/kp/match-patterns";
-import type { Side } from "@/lib/kp/match-verdict";
+import { OTHER_WIN_PERCENT, PICK_WIN_PERCENT, otherSide, repick, type Side } from "@/lib/kp/match-verdict";
 import { useI18n } from "@/lib/i18n/client";
 
 /** Dasha → antar → pratyantar → sookshma (administrator's table). */
 const LEVELS = 4;
+/** How often an open prediction asks for the live odds again (the server caches them as long). */
+const ODDS_REFRESH_MS = 5 * 60_000;
 const HOUR_MS = 3_600_000;
 
 /** Grid of a period row: arrow, lords, times, length, match pattern (one column under 640px). */
@@ -68,7 +70,9 @@ async function getEspn(url: string): Promise<unknown> {
 async function browserList(range: { from: number; to: number }): Promise<MatchCard[]> {
   const lists = await Promise.all(espnDates(range.from, range.to).map((d) => getEspn(ESPN_HEADER_URL(d)).catch(() => null)));
   if (lists.every((j) => j === null)) throw new Error("ESPN unavailable");
-  return playableMatches(lists.flatMap((j) => (j ? espnFixtures(j) : [])), range.from, range.to, Date.now()).map(matchCard);
+  return playableMatches(lists.flatMap((j) => (j ? espnFixtures(j) : [])), range.from, range.to, Date.now())
+    .filter((m) => !m.international)
+    .map(matchCard);
 }
 
 /** ESPN's toss note for a match, read by the browser (null before the toss). */
@@ -203,7 +207,28 @@ export function NakshatraDashaApp() {
   };
 
   const current = selected ? results[selected] : undefined;
-  const teamName = (s: Side) => (current ? current.reading.teams[s - 1] : "");
+
+  // Keep the open prediction on the live odds: the favourite label (and a pick made from the odds)
+  // follows the market every few minutes until the match ends. This spends no free try.
+  const liveKey = current && now < current.reading.at + current.reading.hours * HOUR_MS ? selected : null;
+  const liveTeams = current?.reading.teams;
+  const liveAt = current?.reading.at;
+  useEffect(() => {
+    if (!liveKey || !liveTeams || liveAt === undefined) return;
+    const tick = async () => {
+      const res = await refreshOdds({ home: liveTeams[0], away: liveTeams[1], startMs: liveAt }).catch(() => null);
+      if (!res?.ok) return;
+      setResults((prev) => {
+        const cur = prev[liveKey];
+        if (!cur) return prev;
+        const reading = { ...cur.reading, oddsFavourite: res.oddsFavourite, pick: repick(cur.reading.pick, res.oddsFavourite) };
+        const admin = cur.admin && res.market ? { ...cur.admin, market: res.market } : cur.admin;
+        return { ...prev, [liveKey]: { reading, admin } };
+      });
+    };
+    const id = window.setInterval(tick, ODDS_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [liveKey, liveTeams, liveAt]);
 
   return (
     <div className="space-y-8">
@@ -305,7 +330,7 @@ export function NakshatraDashaApp() {
       {error && <p role="alert" data-testid="nak-error" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm">{error}</p>}
 
       <div ref={detailRef} className="scroll-mt-24 space-y-8">
-        {current && <ResultCard reading={current.reading} teamName={teamName} when={when} clock={clock} callLabel={callLabel} />}
+        {current && <ResultCard reading={current.reading} when={when} />}
         {current?.admin && (
           <AdminDasha reading={current.reading} admin={current.admin} open={open} setOpen={setOpen} when={when} planet={planet} callLabel={callLabel} />
         )}
@@ -321,56 +346,31 @@ export function NakshatraDashaApp() {
   );
 }
 
-/** What every visitor sees: the favoured team and the two readings behind it. */
-function ResultCard({
-  reading,
-  teamName,
-  when,
-  clock,
-  callLabel,
-}: {
-  reading: MatchReading;
-  teamName: (s: Side) => string;
-  when: (ms: number) => string;
-  clock: (ms: number) => string;
-  callLabel: (c: BatCall) => string;
-}) {
+/** What every visitor sees: each team, its odds label (favourite / non-favourite) and its chance per the astrologer. */
+function ResultCard({ reading, when }: { reading: MatchReading; when: (ms: number) => string }) {
   const { t } = useI18n();
   const n = t.nakDasha;
   const r = n.read;
-  const { verdict, market } = reading;
-  const fav = reading.favourite;
-  const headline =
-    verdict.side !== null ? (
-      <p className="text-3xl font-semibold text-gold-soft sm:text-4xl" data-testid="nak-favoured" data-side={verdict.side}>{teamName(verdict.side)}</p>
-    ) : (
-      <p className="text-2xl font-semibold" data-testid="nak-favoured" data-side="">{verdict.agreement === "split" ? r.splitTitle : r.noCall}</p>
-    );
-  const agreementText =
-    verdict.agreement === "both"
-      ? r.agreement.both
-      : verdict.agreement === "pattern"
-        ? r.agreement.pattern
-        : verdict.agreement === "rule"
-          ? r.agreement.rule
-          : verdict.agreement === "split"
-            ? r.agreement.split(teamName(verdict.patternSide!), teamName(verdict.ruleSide!))
-            : r.agreement.none;
-
-  let marketLine: string;
-  if (market.status === "found" && market.prices && fav !== null)
-    marketLine = r.marketFavourite(teamName(fav), market.prices[0].toFixed(2), market.prices[1].toFixed(2), market.books, clock(market.checkedAt));
-  else if (market.status === "found" && reading.international) marketLine = r.foundAs(market.sportTitle, market.names[0], market.names[1]);
-  else if (market.status === "found") marketLine = r.marketNoPrices;
-  else marketLine = r.market[market.status];
-
-  let ruleLine: string | null = null;
-  if (reading.international === true) ruleLine = r.intlNoRule;
-  else if (fav !== null && reading.international === false) ruleLine = r.favouriteRule(teamName(fav), teamName(fav === 1 ? 2 : 1));
-
+  const { pick, oddsFavourite } = reading;
+  const team = (s: Side) => reading.teams[s - 1];
+  const label = (s: Side) => (oddsFavourite === null ? r.noOdds : s === oddsFavourite ? r.favouriteTitle : r.nonFavourite);
+  const box = (s: Side, main: boolean) => (
+    <div className={`space-y-3 p-5 sm:p-6 ${main ? "bg-gold/10" : "bg-navy"}`} data-testid={main ? "nak-pick" : "nak-other"}>
+      <p className={`flex items-center gap-2 text-xs font-semibold tracking-wide uppercase ${main ? "text-gold-soft" : "text-muted"}`} data-testid={main ? "nak-pick-label" : "nak-other-label"}>
+        {main ? <Trophy className="h-4 w-4" aria-hidden /> : <TrendingDown className="h-4 w-4" aria-hidden />} {label(s)}
+      </p>
+      <p className={main ? "text-3xl font-semibold text-gold-soft sm:text-4xl" : "text-2xl font-semibold"} data-testid={main ? "nak-pick-team" : "nak-other-team"}>{team(s)}</p>
+      <p className="flex items-baseline gap-2">
+        <span className={main ? "text-4xl font-bold tabular-nums text-emerald-300" : "text-3xl font-bold tabular-nums text-ink/85"} data-testid={main ? "nak-pick-percent" : "nak-other-percent"}>
+          {main ? PICK_WIN_PERCENT : OTHER_WIN_PERCENT}%
+        </span>
+        <span className="text-sm text-ink/85">{r.winChance}</span>
+      </p>
+    </div>
+  );
   return (
-    <section className="card overflow-hidden" aria-labelledby="nak-result" data-testid="nak-result" data-agreement={verdict.agreement}>
-      <div className="space-y-3 border-b border-line bg-gold/5 p-5 sm:p-6">
+    <section className="card overflow-hidden" aria-labelledby="nak-result" data-testid="nak-result">
+      <div className="space-y-2 border-b border-line bg-gold/5 p-5 sm:p-6">
         <p className="text-xs text-muted">{reading.leagueName} · {reading.format === "T20" ? "T20" : r.oneDay}</p>
         <h2 id="nak-result" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold" data-testid="nak-teams">
           <span>{reading.teams[0]}</span>
@@ -378,43 +378,25 @@ function ResultCard({
           <span>{reading.teams[1]}</span>
         </h2>
         <p className="text-sm" data-testid="nak-match-span">
-          <span className="text-muted">{n.matchTime}:</span> <span className="font-semibold tabular-nums text-gold-soft">{when(reading.at)} — {when(reading.at + reading.hours * HOUR_MS)}</span>
-          <span className="text-muted" data-testid="nak-bat-first"> · {reading.batFirst !== null ? r.batsFirst(teamName(reading.batFirst)) : r.tossPending}</span>
+          <span className="text-muted">{n.matchTime}:</span>{" "}
+          <span className="font-semibold tabular-nums text-gold-soft">{when(reading.at)} — {when(reading.at + reading.hours * HOUR_MS)}</span>
         </p>
-        <div className="flex items-center gap-4 pt-1">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold-soft"><Trophy className="h-7 w-7" aria-hidden /></span>
-          <div className="min-w-0">
-            <p className="text-xs tracking-wide text-muted uppercase">{r.favoured}</p>
-            {headline}
-          </div>
-        </div>
-        <p className="text-sm text-ink/85" data-testid="nak-agreement">{agreementText}</p>
+        {oddsFavourite !== null && (
+          <p className="text-sm" data-testid="nak-odds-favourite">
+            <span className="text-muted">{r.oddsFavouriteIs}:</span> <span className="font-semibold">{team(oddsFavourite)}</span>
+          </p>
+        )}
       </div>
-      <dl className="grid gap-px bg-line sm:grid-cols-2">
-        <div className="space-y-2 bg-navy p-5" data-testid="nak-signal-pattern">
-          <dt className="flex items-center gap-2 text-sm font-semibold"><MoonStar className="h-4 w-4 text-gold-soft" aria-hidden /> {r.patternTitle}</dt>
-          <dd className="space-y-2 text-sm">
-            {reading.call && reading.call !== "none" ? (
-              <>
-                <PatternChip call={reading.call} label={callLabel} />
-                <p>{verdict.patternSide !== null ? r.patternSide(teamName(verdict.patternSide)) : r.patternNeedsToss}</p>
-              </>
-            ) : (
-              <p className="text-muted">{reading.call === "none" ? r.patternNone : r.noPattern}</p>
-            )}
-            <p className="text-xs text-muted" data-testid="nak-toss-line">
-              {reading.toss.status === "found" ? (reading.toss.text ? r.toss.found(reading.toss.text) : r.toss.notYet) : r.toss.error}
-            </p>
-          </dd>
+      {pick.status === "pick" ? (
+        <div className="grid gap-px bg-line sm:grid-cols-2">
+          {box(pick.team, true)}
+          {box(otherSide(pick.team), false)}
         </div>
-        <div className="space-y-2 bg-navy p-5" data-testid="nak-signal-market">
-          <dt className="flex items-center gap-2 text-sm font-semibold"><TrendingDown className="h-4 w-4 text-gold-soft" aria-hidden /> {r.marketTitle}</dt>
-          <dd className="space-y-2 text-sm">
-            <p data-testid="nak-market-line">{marketLine}</p>
-            {ruleLine && <p className="text-ink/85" data-testid="nak-rule-line">{ruleLine}</p>}
-          </dd>
-        </div>
-      </dl>
+      ) : (
+        <p className="p-5 text-sm sm:p-6" data-testid="nak-no-pick">
+          {pick.status === "toss" ? r.waitToss : r.noPick}
+        </p>
+      )}
       <p className="border-t border-line px-5 py-3 text-xs text-muted">{r.disclaimer}</p>
     </section>
   );
@@ -526,9 +508,30 @@ function AdminDasha({
         <p className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm" data-testid="nak-running-pattern">
           <span className="text-muted">{n.pattern.atTime}:</span>
           <span className="font-semibold">{planet(win.lord)} - {planet(runningMain.lord)}</span>
-          <PatternChip call={reading.call} label={callLabel} />
+          <PatternChip call={admin.call} label={callLabel} />
         </p>
       )}
+      <p className="text-sm text-ink/85" data-testid="nak-toss-line">
+        {admin.toss.status === "found" ? (admin.toss.text ? n.read.toss.found(admin.toss.text) : n.read.toss.notYet) : n.read.toss.error}
+        {admin.batFirst !== null && <span data-testid="nak-bat-first"> · {n.read.batsFirst(reading.teams[admin.batFirst - 1])}</span>}
+      </p>
+      <p className="text-sm text-ink/85" data-testid="nak-market-line">
+        {admin.market.status === "found" && admin.market.prices && reading.oddsFavourite !== null
+          ? n.read.oddsLine(reading.teams[reading.oddsFavourite - 1], admin.market.prices[reading.oddsFavourite - 1].toFixed(2), reading.teams[2 - reading.oddsFavourite], admin.market.prices[2 - reading.oddsFavourite].toFixed(2), admin.market.books)
+          : admin.market.status === "found"
+            ? n.read.marketNoPrices
+            : n.read.market[admin.market.status]}
+      </p>
+      <p className="text-sm text-ink/85" data-testid="nak-agreement">
+        {(() => {
+          const v = admin.verdict;
+          const name = (x: Side | null) => (x === null ? "" : reading.teams[x - 1]);
+          const a = n.read.agreement;
+          if (v.agreement === "split") return a.split(name(v.patternSide), name(v.ruleSide));
+          const text = a[v.agreement];
+          return v.side === null ? text : `${n.read.favoured}: ${name(v.side)}. ${text}`;
+        })()}
+      </p>
       {admin.windows[1] && (
         <p className="rounded-xl border border-sky-400/30 bg-sky-500/10 px-4 py-3 text-sm" data-testid="nak-change">
           {n.changes(NAKSHATRA_NAMES[lang][admin.windows[1].index], planet(admin.windows[1].lord), when(admin.windows[1].start))}
