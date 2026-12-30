@@ -3,6 +3,14 @@ import events from "../fixtures/odds/cricket-events-2026-12-30.json";
 import adelaideStars from "../fixtures/odds/bbl-adelaide-stars-odds-2026-12-30.json";
 import { isInternational, marketPrices, pickEvent, teamScore, type OddsBookmaker, type OddsEvent } from "@/lib/odds/match";
 import { matchVerdict } from "@/lib/kp/match-verdict";
+import header30 from "../fixtures/espn/header-2026-12-30.json";
+import header28 from "../fixtures/espn/header-2026-12-28.json";
+import aucklandBat from "../fixtures/espn/summary-auckland-bat.json";
+import ndField from "../fixtures/espn/summary-nd-field.json";
+import perthPre from "../fixtures/espn/summary-bbl-perth-pre.json";
+import heatStrikers from "../fixtures/espn/summary-bbl-heat-strikers-2026-12-28.json";
+import { battingFirst, espnFixtures, formatOf, isInternationalSeries, parseToss } from "@/lib/odds/espn-parse";
+import { pickFixture } from "@/lib/odds/match";
 
 // Real snapshots from The Odds API, 30 Dec 2026 (events list and one BBL match's odds, AU + UK books).
 const feed = events as OddsEvent[];
@@ -75,5 +83,58 @@ describe("putting the pattern and the favourite rule together", () => {
     expect(matchVerdict({ call: "none", batFirst: 1, favourite: null, international: false })).toEqual({ patternSide: null, ruleSide: null, side: null, agreement: "none" });
     // Unknown match type: the favourite rule is not used.
     expect(matchVerdict({ call: null, batFirst: 1, favourite: 1, international: null }).agreement).toBe("none");
+  });
+});
+
+
+// Real ESPN snapshots (public cricket API), 30 Dec 2026, trimmed to the fields read.
+describe("the toss from ESPN", () => {
+  it("lists matches from every league and finds the typed one", () => {
+    const list = espnFixtures(header30);
+    expect(list.length).toBeGreaterThan(20);
+    const p = pickFixture(list, "Sydney Thunder", "Perth", Date.parse("2026-12-30T08:15:00Z"));
+    expect(p?.item).toMatchObject({ league: "8044", leagueName: "Big Bash League", home: "Perth Scorchers", away: "Sydney Thunder" });
+    expect(p?.team1IsHome).toBe(false);
+    expect(pickFixture(espnFixtures(header28), "Brisbane Heat", "Adelaide Strikers", Date.parse("2026-12-28T08:15:00Z"))?.item.event).toBe("1545512");
+  });
+
+  it("reads who bats first: elected to bat, elected to field, not tossed yet", () => {
+    const bat = parseToss(aucklandBat)!;
+    expect(bat).toEqual({ winner: "Auckland", choice: "bat" });
+    expect(battingFirst(bat, "Canterbury", "Auckland")).toBe("Auckland");
+    const field = parseToss(ndField)!;
+    expect(field).toEqual({ winner: "Northern Districts", choice: "field" });
+    expect(battingFirst(field, "Northern Districts", "Central Districts")).toBe("Central Districts");
+    expect(parseToss(perthPre)).toBeNull();
+    // 28 Dec BBL: Adelaide Strikers won the toss and fielded, so Brisbane Heat batted first.
+    expect(battingFirst(parseToss(heatStrikers)!, "Brisbane Heat", "Adelaide Strikers")).toBe("Brisbane Heat");
+  });
+
+  it("keeps the match format and international flag ESPN gives", () => {
+    const list = espnFixtures(header30);
+    const by = (home: string) => list.find((f) => f.home === home)!;
+    expect(by("Perth Scorchers")).toMatchObject({ format: "T20", international: false, state: "pre" });
+    expect(by("Northern Districts")).toMatchObject({ format: "T20", international: false, state: "in" });
+    expect(by("South Africa Women")).toMatchObject({ format: "T20", international: true });
+    expect(by("Ghani")).toMatchObject({ format: "ODI", international: false });
+    // Tests and first-class matches are not read.
+    expect(by("Australia")).toMatchObject({ format: null, international: true });
+    expect(formatOf({ generalClassCard: "First-class", eventType: "Test" })).toBeNull();
+    expect(formatOf({ generalClassCard: "Women's T20", eventType: "" })).toBe("T20");
+  });
+
+  it("tells tours and world cups from leagues by the series name", () => {
+    const names = new Set(espnFixtures(header30).map((f) => f.leagueName));
+    expect(names.has("New Zealand tour of Australia 2026/27")).toBe(true);
+    expect(isInternationalSeries("New Zealand tour of Australia 2026/27")).toBe(true);
+    expect(isInternationalSeries("India Women tour of South Africa 2026/27")).toBe(true);
+    expect(isInternationalSeries("Big Bash League")).toBe(false);
+    expect(isInternationalSeries("New Zealand Domestic Twenty20")).toBe(false);
+    expect(isInternationalSeries("Indian Street Premier League")).toBe(false);
+  });
+
+  it("the pattern waits for the toss to name a team", () => {
+    expect(matchVerdict({ call: "bat2Win", batFirst: null, favourite: null, international: false })).toEqual({ patternSide: null, ruleSide: null, side: null, agreement: "none" });
+    expect(matchVerdict({ call: "bat2Win", batFirst: null, favourite: 1, international: false }).agreement).toBe("rule");
   });
 });

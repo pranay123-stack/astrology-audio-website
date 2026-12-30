@@ -1,0 +1,26 @@
+{
+ "notes": [],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "in"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Oil & Gas Development Company Limited"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Sui Northern Gas Pipelines Limited"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

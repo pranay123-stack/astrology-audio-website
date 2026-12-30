@@ -1,0 +1,31 @@
+{
+ "notes": [
+  {
+   "text": "Philippines Women , elected to field first",
+   "type": "toss"
+  }
+ ],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "post"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Indonesia Women"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Philippines Women"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

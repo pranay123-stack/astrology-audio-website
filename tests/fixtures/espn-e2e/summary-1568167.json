@@ -1,0 +1,26 @@
+{
+ "notes": [],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "pre"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Seven Rings"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Walton"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -845,42 +845,42 @@ test("Forgot password: linked from sign-in; the reset page refuses to work witho
   await expect(page).toHaveURL(/\/admin\/reset-password$/);
 });
 
-test("Tools: visitors get 3 free tries (the present moment is free), then the member sign-in; the admin has full access", async ({ page }) => {
+test("Tools: visitors get 3 free tries, then the member sign-in; the admin has full access", async ({ page }) => {
+  // The site reads ESPN data recorded on 30 Dec 2026 at 10:59 IST, moved so that moment is now
+  // (so this test is steady except within 4 hours after local midnight, when the finished match below falls on yesterday).
   await page.setExtraHTTPHeaders({ "x-forwarded-for": "10.0.0.57" });
   await gotoReady(page, "/nakshatra-dasha");
   await expect(page.getByTestId("tool-tries-left")).toHaveText("Free tries left: 3 of 3");
-  await page.getByLabel("Team 1").fill("Perth Scorchers");
-  await page.getByLabel("Team 2").fill("Sydney Thunder");
-  await page.getByLabel("Batting first (after the toss)").selectOption({ label: "Perth Scorchers" });
-  for (const [day, clock, left] of [["2026-12-28", "13:30:00", 2], ["2026-02-05", "12:00:00", 1], ["2026-03-05", "12:00:00", 0]] as const) {
-    await page.getByLabel("Date (IST)").fill(day);
-    await page.getByLabel("Time (IST)").fill(clock);
-    await page.getByRole("button", { name: "Read match", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`t=${day}T${clock.replace(/:/g, "%3A")}`));
-    if (day === "2026-12-28") {
-      // 28 Dec 13:30 IST runs Ketu - Mercury (2nd Bat Win): Perth bats first, so Sydney Thunder is favoured.
-      await expect(page.getByTestId("nak-favoured")).toHaveText("Sydney Thunder");
-      await expect(page.getByTestId("nak-signal-pattern")).toContainText("2nd Bat Win");
-      // No odds key on the e2e site: the market reading says so.
-      await expect(page.getByTestId("nak-market-line")).toContainText("not connected");
-      // Visitors never see the dasha periods.
-      await expect(page.getByTestId("nak-admin")).toHaveCount(0);
-      await expect(page.getByTestId("nak-row")).toHaveCount(0);
-    }
-    if (left > 0) await expect(page.getByTestId("tool-tries-left")).toHaveText(`Free tries left: ${left} of 3`);
-  }
-  // No tries left: the tool asks for the member sign-in and refuses other times on the server.
+  const card = (teams: string) => page.getByTestId("nak-match").filter({ hasText: teams });
+  // Today's T20 and one-day matches as boxes (Tests and first-class matches are left out).
+  await expect(card("Northern Districts vs Central Districts")).toBeVisible();
+  await expect(card("Australia vs New Zealand")).toHaveCount(0);
+  // Before the toss the box says when the prediction opens; a finished match has none.
+  await expect(card("Indonesia Women vs Philippines Women").filter({ hasText: "Upcoming" }).getByTestId("nak-closed")).toContainText("Prediction opens at");
+  await expect(card("Indonesia Women vs Philippines Women").filter({ hasText: "Ended" }).getByTestId("nak-closed")).toContainText("Match ended");
+  // A live match: who bats first comes from the toss, with no form to fill.
+  await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
+  await expect(page.getByTestId("nak-result")).toBeVisible();
+  await expect(page.getByTestId("nak-toss-line")).toContainText("Northern Districts, elected to field first");
+  await expect(page.getByTestId("nak-bat-first")).toContainText("Central Districts bats first");
+  // No odds key on the e2e site: the market reading says so. Visitors never see the dasha periods.
+  await expect(page.getByTestId("nak-market-line")).toContainText("not connected");
+  await expect(page.getByTestId("nak-admin")).toHaveCount(0);
+  await expect(page.getByTestId("nak-row")).toHaveCount(0);
+  await expect(page.getByTestId("tool-tries-left")).toHaveText("Free tries left: 2 of 3");
+  // Opening the same match again uses no try.
+  await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
+  await expect(page.getByTestId("tool-tries-left")).toHaveText("Free tries left: 2 of 3");
+  await card("Canterbury vs Auckland").filter({ hasNotText: "Women" }).getByTestId("nak-show").click();
+  await expect(page.getByTestId("nak-bat-first")).toContainText("Auckland bats first");
+  await expect(page.getByTestId("tool-tries-left")).toHaveText("Free tries left: 1 of 3");
+  await card("Otago vs Wellington").filter({ hasNotText: "Women" }).getByTestId("nak-show").click();
+  await expect(page.getByTestId("nak-bat-first")).toContainText("Otago bats first");
+  // No tries left: the tool asks for the member sign-in and refuses on the server.
   const locked = page.getByTestId("tool-locked");
   await expect(locked).toContainText("Your free tries are used up");
-  await page.getByLabel("Date (IST)").fill("2026-04-05");
-  await page.getByRole("button", { name: "Read match", exact: true }).click();
+  await card("Ghani vs Markhor IT Solutions").getByTestId("nak-show").click();
   await expect(page.getByTestId("nak-error")).toContainText("free tries are used up");
-  await expect(page.getByTestId("nak-result")).toHaveCount(0);
-  // The present moment still works.
-  await page.getByRole("button", { name: "Now" }).click();
-  await page.getByRole("button", { name: "Read match", exact: true }).click();
-  await expect(page.getByTestId("nak-result")).toBeVisible();
-  await expect(page).not.toHaveURL(/t=2026-03-05/);
   // Member sign-in needs Supabase; the e2e site runs in local mode, so it says so.
   await locked.getByLabel("Email").fill("member@example.com");
   await locked.getByLabel("Password").fill("whatever-123");
@@ -895,16 +895,12 @@ test("Tools: visitors get 3 free tries (the present moment is free), then the me
   await login(page);
   await gotoReady(page, "/nakshatra-dasha");
   await expect(page.getByTestId("tool-member")).toContainText("Member access");
-  await page.getByLabel("Team 1").fill("Perth Scorchers");
-  await page.getByLabel("Team 2").fill("Sydney Thunder");
-  await page.getByLabel("Date (IST)").fill("2026-12-28");
-  await page.getByLabel("Time (IST)").fill("13:30:00");
-  await page.getByRole("button", { name: "Read match", exact: true }).click();
-  await expect(page).toHaveURL(/t=2026-12-28T13%3A30%3A00/);
-  // Only the administrator gets the full Nakshatra Dasha of the match.
+  // The administrator can open finished matches too, and sees the full Nakshatra Dasha.
+  await card("Indonesia Women vs Philippines Women").filter({ hasText: "Ended" }).getByTestId("nak-show").click();
+  await expect(page.getByTestId("nak-bat-first")).toContainText("Indonesia Women bats first");
   await expect(page.getByTestId("nak-admin")).toBeVisible();
-  await expect(page.getByTestId("nak-name")).toContainText("Magha");
-  await expect(page.getByTestId("nak-running-pattern")).toContainText("Ketu - Mercury");
+  await expect(page.getByTestId("nak-name")).toBeVisible();
+  await expect(page.getByTestId("nak-row").first()).toBeVisible();
   await gotoReady(page, "/admin/members");
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
   await expect(page.getByText("not available in local mode")).toBeVisible();

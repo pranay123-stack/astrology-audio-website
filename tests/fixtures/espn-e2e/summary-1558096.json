@@ -1,0 +1,31 @@
+{
+ "notes": [
+  {
+   "text": "Otago , elected to bat first",
+   "type": "toss"
+  }
+ ],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "in"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Otago"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Wellington"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

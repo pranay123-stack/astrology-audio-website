@@ -1,0 +1,31 @@
+{
+ "notes": [
+  {
+   "text": "Auckland , elected to bat first",
+   "type": "toss"
+  }
+ ],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "in"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Canterbury"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Auckland"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -34,6 +34,9 @@ export default defineConfig({
       SESSION_SECRET: randomBytes(32).toString("base64url"),
       ADMIN_EMAIL: E2E_ADMIN.email,
       ADMIN_PASSWORD_HASH: passwordHash,
+      // No outside calls from the tests: ESPN's matches and tosses come from a real recording
+      // (moved to the present), and no odds key is set.
+      ESPN_FIXTURES: "tests/fixtures/espn-e2e",
     },
   },
 });

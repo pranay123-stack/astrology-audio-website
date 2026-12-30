@@ -1,0 +1,26 @@
+{
+ "notes": [],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "in"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Ghani"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Markhor IT Solutions"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

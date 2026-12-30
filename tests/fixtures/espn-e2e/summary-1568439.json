@@ -1,0 +1,26 @@
+{
+ "notes": [],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "in"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Hyderabad Kingsmen Academy"
+      }
+     },
+     {
+      "team": {
+       "displayName": "State Bank of Pakistan"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

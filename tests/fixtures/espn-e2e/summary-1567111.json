@@ -1,0 +1,26 @@
+{
+ "notes": [],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "pre"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Indonesia Women"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Philippines Women"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

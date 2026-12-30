@@ -57,30 +57,47 @@ export function teamScore(typed: string, name: string): number {
 /** Matches as close as this to the typed start time count (a typed IST time can be off by a day). */
 export const MATCH_WINDOW_MS = 18 * 3_600_000;
 
+/** A match in any feed: its two team names and start time. */
+export interface Fixture {
+  home: string;
+  away: string;
+  startMs: number;
+}
+
+/**
+ * The fixture for the two typed teams near the typed start time: both teams must fit (either way
+ * round); the best fit wins, then the nearest start time. `team1IsHome` says which way round.
+ */
+export function pickFixture<T extends Fixture>(items: T[], team1: string, team2: string, atUtcMs: number): { item: T; team1IsHome: boolean } | null {
+  let best: { item: T; team1IsHome: boolean; score: number; gap: number } | null = null;
+  for (const item of items) {
+    const gap = Math.abs(item.startMs - atUtcMs);
+    if (!(gap <= MATCH_WINDOW_MS)) continue;
+    const fit = (a: string, b: string) => {
+      const x = teamScore(team1, a);
+      const y = teamScore(team2, b);
+      return x > 0 && y > 0 ? x + y : 0;
+    };
+    const straight = fit(item.home, item.away);
+    const swapped = fit(item.away, item.home);
+    const score = Math.max(straight, swapped);
+    if (score === 0) continue;
+    if (!best || score > best.score || (score === best.score && gap < best.gap)) best = { item, team1IsHome: straight >= swapped, score, gap };
+  }
+  return best ? { item: best.item, team1IsHome: best.team1IsHome } : null;
+}
+
 export interface PickedEvent {
   event: OddsEvent;
   /** True when the visitor's Team 1 is the feed's home team. */
   team1IsHome: boolean;
 }
 
-/**
- * The feed's match for the two typed teams near the typed start time: both teams must fit (either
- * way round); the best fit wins, then the nearest start time.
- */
+/** The Odds API match for the two typed teams near the typed start time. */
 export function pickEvent(events: OddsEvent[], team1: string, team2: string, atUtcMs: number): PickedEvent | null {
-  let best: { picked: PickedEvent; score: number; gap: number } | null = null;
-  for (const event of events) {
-    const gap = Math.abs(Date.parse(event.commence_time) - atUtcMs);
-    if (!(gap <= MATCH_WINDOW_MS)) continue;
-    const straight = [teamScore(team1, event.home_team), teamScore(team2, event.away_team)];
-    const swapped = [teamScore(team1, event.away_team), teamScore(team2, event.home_team)];
-    const fit = (pair: number[]) => (pair[0] > 0 && pair[1] > 0 ? pair[0] + pair[1] : 0);
-    const team1IsHome = fit(straight) >= fit(swapped);
-    const score = Math.max(fit(straight), fit(swapped));
-    if (score === 0) continue;
-    if (!best || score > best.score || (score === best.score && gap < best.gap)) best = { picked: { event, team1IsHome }, score, gap };
-  }
-  return best?.picked ?? null;
+  const fixtures = events.map((event) => ({ event, home: event.home_team, away: event.away_team, startMs: Date.parse(event.commence_time) }));
+  const p = pickFixture(fixtures, team1, team2, atUtcMs);
+  return p ? { event: p.item.event, team1IsHome: p.team1IsHome } : null;
 }
 
 function median(xs: number[]): number {

@@ -1,38 +1,18 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
-import { ChevronDown, ChevronRight, Clock, MoonStar, ShieldCheck, Swords, TrendingDown, Trophy } from "lucide-react";
-import { readMatch, type AdminDetail, type MatchInput, type MatchReading } from "@/app/[lang]/nakshatra-dasha/actions";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy } from "lucide-react";
+import { listMatches, readMatch, type AdminDetail, type ListResponse, type MatchCard, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
-import { MATCH_HOURS, type BatCall, type MatchHours } from "@/lib/kp/match-patterns";
+import type { BatCall } from "@/lib/kp/match-patterns";
 import type { Side } from "@/lib/kp/match-verdict";
-import { localToUtc } from "@/lib/kp/time";
 import { useI18n } from "@/lib/i18n/client";
 
-/** Times are entered and shown in Indian time, as the astrologer works in IST. */
-const ZONE = "Asia/Kolkata";
 /** Dasha → antar → pratyantar → sookshma (administrator's table). */
 const LEVELS = 4;
 const HOUR_MS = 3_600_000;
-
-/** "2026-11-10" and "12:51:00" for a moment, in IST. */
-function istParts(utcMs: number): { date: string; time: string } {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
-      .formatToParts(new Date(utcMs))
-      .map((x) => [x.type, x.value]),
-  );
-  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:${p.second}` };
-}
-
-function istToUtc(date: string, time: string): number | null {
-  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(time);
-  if (!d || !t) return null;
-  return localToUtc({ year: +d[1], month: +d[2], day: +d[3], hour: +t[1], minute: +t[2], second: +(t[3] ?? 0) }, ZONE).utcMs;
-}
 
 /** Grid of a period row: arrow, lords, times, length, match pattern (one column under 640px). */
 const ROW_GRID = "grid-cols-[1rem_1fr] sm:grid-cols-[1rem_minmax(9rem,1fr)_2fr_auto_8.5rem]";
@@ -60,194 +40,224 @@ function duringMatch(periods: DashaPeriod[], from: number, to: number): DashaPer
     .map((p) => ({ ...p, start: Math.max(p.start, from), end: Math.min(p.end, to), children: p.children ? duringMatch(p.children, from, to) : undefined }));
 }
 
-type FavouriteChoice = "auto" | Side;
-type KindChoice = "auto" | "league" | "intl";
+/** "2026-12-30" for a moment in the visitor's own time zone. */
+function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The start and end of a local day ("2026-12-30"), in UTC milliseconds. */
+function dayRange(day: string): { from: number; to: number } {
+  const [y, m, d] = day.split("-").map(Number);
+  return { from: new Date(y, m - 1, d).getTime(), to: new Date(y, m - 1, d + 1).getTime() };
+}
+
+const keyOf = (m: Pick<MatchCard, "league" | "event">) => `${m.league}:${m.event}`;
+
+type Phase = "live" | "soon" | "ended";
+/** Live: from the toss to the end; soon: before the toss; ended: over. */
+function phaseOf(m: MatchCard, now: number): Phase {
+  if (m.state === "post" || now >= m.endsAt) return "ended";
+  if (m.state === "in" || now >= m.startMs - 30 * 60_000) return "live";
+  return "soon";
+}
 
 export function NakshatraDashaApp() {
   const { lang, t } = useI18n();
   const n = t.nakDasha;
   const r = n.read;
-  const [team1, setTeam1] = useState("");
-  const [team2, setTeam2] = useState("");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [hours, setHours] = useState<MatchHours>(MATCH_HOURS[0]);
-  const [batFirst, setBatFirst] = useState<Side>(1);
-  const [favourite, setFavourite] = useState<FavouriteChoice>("auto");
-  const [kind, setKind] = useState<KindChoice>("auto");
-  const [reading, setReading] = useState<MatchReading | null>(null);
-  const [admin, setAdmin] = useState<AdminDetail | null>(null);
+  const locale = lang === "hi" ? "hi-IN" : "en-IN";
+  /** The visitor's time zone and day are known only in the browser (set after the first render). */
+  const [zone, setZone] = useState<string | null>(null);
+  const [day, setDay] = useState("");
+  const [now, setNow] = useState(0);
+  const [list, setList] = useState<ListResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, { reading: MatchReading; admin: AdminDetail | null }>>({});
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [access, setAccess] = useToolAccess("nak");
+  const detailRef = useRef<HTMLDivElement>(null);
 
-  const run = (input: MatchInput) =>
-    startTransition(async () => {
-      setError(null);
-      const res = await readMatch(input);
-      if (res.access) setAccess(res.access);
-      if (!res.ok) {
-        if (res.locked) {
-          // Out of free tries: clear the old match so it is not taken for this one, and say why.
-          setReading(null);
-          setAdmin(null);
-          setError(n.lockedShow);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        } else setError(res.error);
-        return;
-      }
-      setReading(res.reading);
-      setAdmin(res.admin);
-      setOpen(new Set());
-      try {
-        const parts = istParts(input.at);
-        const url = new URL(window.location.href);
-        url.search = "";
-        url.searchParams.set("a", input.team1);
-        url.searchParams.set("b", input.team2);
-        url.searchParams.set("t", `${parts.date}T${parts.time}`);
-        url.searchParams.set("len", String(input.hours));
-        url.searchParams.set("bat", String(input.batFirst));
-        window.history.replaceState(null, "", url);
-      } catch {}
-    });
-
-  // A shared link (?a=…&b=…&t=2026-11-10T12:51:00&len=4&bat=1, IST) reads that match; otherwise
-  // the form opens on the present moment.
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const [d, tm] = q.get("t")?.split("T") ?? [];
-    const len = Number(q.get("len"));
-    const h = (MATCH_HOURS as readonly number[]).includes(len) ? (len as MatchHours) : MATCH_HOURS[0];
-    const bat: Side = q.get("bat") === "2" ? 2 : 1;
-    const a = q.get("a")?.trim() ?? "";
-    const b = q.get("b")?.trim() ?? "";
-    const at = (d && tm && istToUtc(d, tm)) || null;
-    const parts = istParts(at ?? Date.now());
-    startTransition(() => {
-      setDate(parts.date);
-      setTime(parts.time);
-      setHours(h);
-      setBatFirst(bat);
-      setTeam1(a);
-      setTeam2(b);
-    });
-    if (at && a && b) run({ at, hours: h, team1: a, team2: b, batFirst: bat, favourite: "auto", kind: "auto" });
-    // Once, on opening the page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const load = useCallback(async (d: string) => {
+    setLoading(true);
+    const res = await listMatches(dayRange(d)).catch(() => ({ ok: false as const, error: "Today's matches could not be loaded. Please try again in a minute." }));
+    setList(res);
+    setLoading(false);
   }, []);
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const at = istToUtc(date, time || "00:00:00");
-    if (at === null || !team1.trim() || !team2.trim()) return setError(n.badInput);
-    run({ at, hours, team1: team1.trim(), team2: team2.trim(), batFirst, favourite, kind });
-  };
+  useEffect(() => {
+    const today = localDay(Date.now());
+    // Browser-only values, read once after the first render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    setDay(today);
+    setNow(Date.now());
+    void load(today);
+    const tick = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(tick);
+  }, [load]);
 
-  const fmt = useMemo(
-    () => new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", { timeZone: ZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }),
-    [lang],
+  const clock = (ms: number) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+  const when = useCallback(
+    (ms: number) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date(ms)),
+    [locale],
   );
-  const when = (ms: number) => fmt.format(new Date(ms));
-  const clock = (ms: number) => new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", { timeZone: ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+  const shortDay = (ms: number) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(ms));
+  const dayTitle = (d: string) => (d ? new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date(dayRange(d).from)) : "");
   const planet = (k: string) => PLANET_NAMES[lang][k] ?? k;
   const callLabel = (c: BatCall) => n.pattern.calls[c];
-  const teamName = (s: Side) => (reading ? reading.teams[s - 1] : s === 1 ? team1 || r.team1 : team2 || r.team2);
+
+  const isAdmin = list?.ok ? list.admin : false;
+  const matches = useMemo(() => {
+    if (!list?.ok) return [];
+    const order: Record<Phase, number> = { live: 0, soon: 1, ended: 2 };
+    return [...list.matches].sort((a, b) => order[phaseOf(a, now)] - order[phaseOf(b, now)] || a.startMs - b.startMs);
+  }, [list, now]);
+
+  const show = async (m: MatchCard) => {
+    const key = keyOf(m);
+    setError(null);
+    setSelected(key);
+    if (results[key]) {
+      requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      return;
+    }
+    setBusy(key);
+    const res: MatchResponse = await readMatch({ league: m.league, event: m.event, startMs: m.startMs }).catch(() => ({ ok: false, error: r.failed }));
+    setBusy(null);
+    if (res.access) setAccess(res.access);
+    if (!res.ok) {
+      if (res.locked) {
+        setError(n.lockedShow);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (res.closed) setError(res.closed === "early" && res.opensAt ? r.opensAt(clock(res.opensAt)) : r.ended);
+      else setError(res.error);
+      return;
+    }
+    setResults((prev) => ({ ...prev, [key]: { reading: res.reading, admin: res.admin } }));
+    setOpen(new Set());
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  const shiftDay = (by: number) => {
+    const { from } = dayRange(day);
+    const next = localDay(from + by * 24 * HOUR_MS + 2 * HOUR_MS);
+    setDay(next);
+    setSelected(null);
+    void load(next);
+  };
+
+  const current = selected ? results[selected] : undefined;
+  const teamName = (s: Side) => (current ? current.reading.teams[s - 1] : "");
 
   return (
     <div className="space-y-8">
-      <ToolAccessBar access={access} freeHint={t.toolAccess.nowFree} />
+      <ToolAccessBar access={access} />
 
-      <form onSubmit={submit} className="card space-y-5 p-5 sm:p-6" data-testid="nak-form">
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold-soft"><Swords className="h-5 w-5" aria-hidden /></span>
-          <div>
-            <h2 className="text-xl font-semibold">{r.formTitle}</h2>
-            <p className="text-sm text-muted">{r.formHint}</p>
-          </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
-          <div>
-            <label htmlFor="nak-team1" className="label">{r.team1}</label>
-            <input id="nak-team1" required maxLength={60} className="input" placeholder={r.team1Placeholder} value={team1} onChange={(e) => setTeam1(e.target.value)} />
-          </div>
-          <span className="hidden pb-3 text-sm font-semibold text-muted sm:block">{r.vs}</span>
-          <div>
-            <label htmlFor="nak-team2" className="label">{r.team2}</label>
-            <input id="nak-team2" required maxLength={60} className="input" placeholder={r.team2Placeholder} value={team2} onChange={(e) => setTeam2(e.target.value)} />
-          </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="nak-date" className="label">{n.date}</label>
-            <input id="nak-date" type="date" required className="input" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="nak-time" className="label">{n.time}</label>
-            <div className="flex gap-2">
-              <input id="nak-time" type="time" step={1} className="input" value={time} onChange={(e) => setTime(e.target.value)} />
-              <button
-                type="button"
-                className="btn-ghost shrink-0"
-                title={n.now}
-                onClick={() => {
-                  const p = istParts(Date.now());
-                  setDate(p.date);
-                  setTime(p.time);
-                }}
-              >
-                <Clock className="h-4 w-4" aria-hidden /> {n.now}
-              </button>
+      <section className="card space-y-5 p-5 sm:p-6" aria-labelledby="nak-matches-title" data-testid="nak-matches">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold-soft"><Radio className="h-5 w-5" aria-hidden /></span>
+            <div>
+              <h2 id="nak-matches-title" className="text-xl font-semibold">{r.listTitle}</h2>
+              <p className="text-sm text-muted" data-testid="nak-day">
+                {dayTitle(day)}
+                {zone && <span> · {r.timesIn(zone)}</span>}
+              </p>
             </div>
           </div>
-          <div>
-            <label htmlFor="nak-len" className="label">{n.matchLength}</label>
-            <select id="nak-len" className="input" value={hours} onChange={(e) => setHours(Number(e.target.value) as MatchHours)}>
-              {MATCH_HOURS.map((h) => (
-                <option key={h} value={h}>{n.lengths[h]}</option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <>
+                <button type="button" className="btn-ghost" onClick={() => shiftDay(-1)} aria-label={r.prevDay}><ChevronLeft className="h-4 w-4" aria-hidden /></button>
+                <input
+                  type="date"
+                  className="input w-auto"
+                  aria-label={r.pickDay}
+                  value={day}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    setDay(e.target.value);
+                    setSelected(null);
+                    void load(e.target.value);
+                  }}
+                />
+                <button type="button" className="btn-ghost" onClick={() => shiftDay(1)} aria-label={r.nextDay}><ChevronRight className="h-4 w-4" aria-hidden /></button>
+              </>
+            )}
+            <button type="button" className="btn-ghost" disabled={loading || !day} onClick={() => day && load(day)} data-testid="nak-refresh">
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden /> {r.refresh}
+            </button>
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="nak-bat" className="label">{r.batFirst}</label>
-            <select id="nak-bat" className="input" value={batFirst} onChange={(e) => setBatFirst(Number(e.target.value) as Side)}>
-              <option value={1}>{team1 || r.team1}</option>
-              <option value={2}>{team2 || r.team2}</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="nak-fav" className="label">{r.favouriteLabel}</label>
-            <select id="nak-fav" className="input" value={favourite} onChange={(e) => setFavourite(e.target.value === "auto" ? "auto" : (Number(e.target.value) as Side))}>
-              <option value="auto">{r.favouriteAuto}</option>
-              <option value={1}>{team1 || r.team1}</option>
-              <option value={2}>{team2 || r.team2}</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="nak-kind" className="label">{r.kindLabel}</label>
-            <select id="nak-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value as KindChoice)}>
-              <option value="auto">{r.kinds.auto}</option>
-              <option value="league">{r.kinds.league}</option>
-              <option value="intl">{r.kinds.intl}</option>
-            </select>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn-gold" disabled={pending}>{pending ? r.reading : n.show}</button>
-          <p className="text-xs text-muted">{n.timeHint}</p>
-        </div>
-      </form>
+        <p className="text-xs text-muted">{r.window}</p>
+
+        {!list && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {r.loadingList}</p>}
+        {list && !list.ok && <p role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm">{list.error}</p>}
+        {list?.ok && matches.length === 0 && <p className="text-sm text-muted" data-testid="nak-no-matches">{r.noMatches}</p>}
+
+        {matches.length > 0 && (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {matches.map((m) => {
+              const key = keyOf(m);
+              const phase = phaseOf(m, now);
+              const canShow = isAdmin || (phase !== "ended" && now >= m.opensAt);
+              return (
+                <li
+                  key={key}
+                  className={`flex flex-col gap-3 rounded-2xl border p-4 transition ${selected === key ? "border-gold bg-gold/10" : "border-line bg-white/5"} ${phase === "ended" ? "opacity-70" : ""}`}
+                  data-testid="nak-match"
+                  data-phase={phase}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs text-muted">{m.leagueName}</p>
+                    <span
+                      className={`chip shrink-0 ${phase === "live" ? "bg-emerald-500/20 text-emerald-200" : phase === "soon" ? "bg-sky-500/15 text-sky-100" : "bg-white/10 text-muted"}`}
+                      data-testid="nak-match-phase"
+                    >
+                      {r.phases[phase]}
+                    </span>
+                  </div>
+                  <p className="text-lg leading-snug font-semibold" data-testid="nak-match-teams">
+                    {m.home} <span className="text-sm font-normal text-muted">{r.vs}</span> {m.away}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-semibold tabular-nums text-gold-soft" data-testid="nak-match-start">
+                      {localDay(m.startMs) !== day && <span className="mr-1">{shortDay(m.startMs)},</span>}
+                      {clock(m.startMs)}
+                    </span>
+                    <span className="chip bg-white/10">{m.format === "T20" ? "T20" : r.oneDay}</span>
+                    <span className="chip bg-white/10">{m.international ? r.international : r.league}</span>
+                  </p>
+                  <div className="mt-auto">
+                    {canShow ? (
+                      <button type="button" className="btn-gold w-full justify-center" disabled={busy !== null} onClick={() => show(m)} data-testid="nak-show">
+                        {busy === key ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null} {n.show}
+                      </button>
+                    ) : (
+                      <p className="rounded-xl border border-line px-3 py-2 text-center text-sm text-muted" data-testid="nak-closed">
+                        {phase === "ended" || now >= m.endsAt ? r.endedShort : r.opensShort(clock(m.opensAt))}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       {error && <p role="alert" data-testid="nak-error" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm">{error}</p>}
 
-      {reading && <ResultCard reading={reading} teamName={teamName} when={when} clock={clock} callLabel={callLabel} />}
-
-      {reading && admin && (
-        <AdminDasha reading={reading} admin={admin} open={open} setOpen={setOpen} when={when} planet={planet} callLabel={callLabel} />
-      )}
+      <div ref={detailRef} className="scroll-mt-24 space-y-8">
+        {current && <ResultCard reading={current.reading} teamName={teamName} when={when} clock={clock} callLabel={callLabel} />}
+        {current?.admin && (
+          <AdminDasha reading={current.reading} admin={current.admin} open={open} setOpen={setOpen} when={when} planet={planet} callLabel={callLabel} />
+        )}
+      </div>
 
       <section className="card space-y-2 p-5 text-sm text-ink/85">
         <h2 className="text-xl font-semibold text-ink">{n.howTitle}</h2>
@@ -296,8 +306,7 @@ function ResultCard({
             : r.agreement.none;
 
   let marketLine: string;
-  if (fav !== null && reading.favouriteFrom === "you") marketLine = r.youChose(teamName(fav));
-  else if (market.status === "found" && market.prices && fav !== null)
+  if (market.status === "found" && market.prices && fav !== null)
     marketLine = r.marketFavourite(teamName(fav), market.prices[0].toFixed(2), market.prices[1].toFixed(2), market.books, clock(market.checkedAt));
   else if (market.status === "found" && reading.international) marketLine = r.foundAs(market.sportTitle, market.names[0], market.names[1]);
   else if (market.status === "found") marketLine = r.marketNoPrices;
@@ -306,11 +315,11 @@ function ResultCard({
   let ruleLine: string | null = null;
   if (reading.international === true) ruleLine = r.intlNoRule;
   else if (fav !== null && reading.international === false) ruleLine = r.favouriteRule(teamName(fav), teamName(fav === 1 ? 2 : 1));
-  else if (fav !== null) ruleLine = r.kindUnknown;
 
   return (
     <section className="card overflow-hidden" aria-labelledby="nak-result" data-testid="nak-result" data-agreement={verdict.agreement}>
       <div className="space-y-3 border-b border-line bg-gold/5 p-5 sm:p-6">
+        <p className="text-xs text-muted">{reading.leagueName} · {reading.format === "T20" ? "T20" : r.oneDay}</p>
         <h2 id="nak-result" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold" data-testid="nak-teams">
           <span>{reading.teams[0]}</span>
           <span className="text-sm font-normal text-muted">{r.vs}</span>
@@ -318,7 +327,7 @@ function ResultCard({
         </h2>
         <p className="text-sm" data-testid="nak-match-span">
           <span className="text-muted">{n.matchTime}:</span> <span className="font-semibold tabular-nums text-gold-soft">{when(reading.at)} — {when(reading.at + reading.hours * HOUR_MS)}</span>
-          <span className="text-muted"> · {r.batsFirst(teamName(reading.batFirst))}</span>
+          <span className="text-muted" data-testid="nak-bat-first"> · {reading.batFirst !== null ? r.batsFirst(teamName(reading.batFirst)) : r.tossPending}</span>
         </p>
         <div className="flex items-center gap-4 pt-1">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold-soft"><Trophy className="h-7 w-7" aria-hidden /></span>
@@ -336,11 +345,14 @@ function ResultCard({
             {reading.call && reading.call !== "none" ? (
               <>
                 <PatternChip call={reading.call} label={callLabel} />
-                <p>{r.patternSide(teamName(verdict.patternSide!))}</p>
+                <p>{verdict.patternSide !== null ? r.patternSide(teamName(verdict.patternSide)) : r.patternNeedsToss}</p>
               </>
             ) : (
               <p className="text-muted">{reading.call === "none" ? r.patternNone : r.noPattern}</p>
             )}
+            <p className="text-xs text-muted" data-testid="nak-toss-line">
+              {reading.toss.status === "found" ? (reading.toss.text ? r.toss.found(reading.toss.text) : r.toss.notYet) : r.toss.error}
+            </p>
           </dd>
         </div>
         <div className="space-y-2 bg-navy p-5" data-testid="nak-signal-market">

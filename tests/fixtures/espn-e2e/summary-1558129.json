@@ -1,0 +1,31 @@
+{
+ "notes": [
+  {
+   "text": "Otago Women , elected to bat first",
+   "type": "toss"
+  }
+ ],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "post"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Otago Women"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Wellington Women"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

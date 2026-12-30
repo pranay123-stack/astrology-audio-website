@@ -24,9 +24,10 @@ export interface Verdict {
  * - in a league (non-international) match, the team the market makes favourite after the toss
  *   is more likely to lose, so the other team is favoured.
  */
-export function matchVerdict(input: { call: BatCall | null; batFirst: Side; favourite: Side | null; international: boolean | null }): Verdict {
+export function matchVerdict(input: { call: BatCall | null; batFirst: Side | null; favourite: Side | null; international: boolean | null }): Verdict {
   const { call, batFirst, favourite, international } = input;
-  const patternSide = call === "bat1" ? batFirst : call === "bat2" || call === "bat2Win" ? otherSide(batFirst) : null;
+  // The pattern names a batting order, so it needs the toss to become a team.
+  const patternSide = batFirst === null ? null : call === "bat1" ? batFirst : call === "bat2" || call === "bat2Win" ? otherSide(batFirst) : null;
   const ruleSide = favourite !== null && international === false ? otherSide(favourite) : null;
   if (patternSide !== null && ruleSide !== null) {
     return patternSide === ruleSide ? { patternSide, ruleSide, side: patternSide, agreement: "both" } : { patternSide, ruleSide, side: null, agreement: "split" };

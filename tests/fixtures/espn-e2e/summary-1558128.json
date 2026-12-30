@@ -1,0 +1,31 @@
+{
+ "notes": [
+  {
+   "text": "Canterbury Women , elected to field first",
+   "type": "toss"
+  }
+ ],
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "post"
+     }
+    },
+    "competitors": [
+     {
+      "team": {
+       "displayName": "Canterbury Women"
+      }
+     },
+     {
+      "team": {
+       "displayName": "Auckland Women"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

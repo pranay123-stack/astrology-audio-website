@@ -1,0 +1,480 @@
+{
+ "sports": [
+  {
+   "leagues": [
+    {
+     "id": "24270",
+     "name": "New Zealand tour of Australia 2026/27",
+     "events": [
+      {
+       "id": "1528713",
+       "date": "2026-12-25T23:00:00Z",
+       "name": "Australia v New Zealand",
+       "status": "in",
+       "class": {
+        "internationalClassId": "1",
+        "generalClassCard": "Test",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Australia"
+        },
+        {
+         "displayName": "New Zealand"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "1560145",
+     "name": "Major League 4-day Tournament 2026/27",
+     "events": [
+      {
+       "id": "1560165",
+       "date": "2026-12-27T04:30:00Z",
+       "name": "Burgher Recreation Club v Badureliya Sports Club",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Burgher Recreation Club"
+        },
+        {
+         "displayName": "Badureliya Sports Club"
+        }
+       ]
+      },
+      {
+       "id": "1560169",
+       "date": "2026-12-27T04:30:00Z",
+       "name": "Colombo Cricket Club v Sinhalese Sports Club",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Colombo Cricket Club"
+        },
+        {
+         "displayName": "Sinhalese Sports Club"
+        }
+       ]
+      },
+      {
+       "id": "1560164",
+       "date": "2026-12-27T04:30:00Z",
+       "name": "Colts Cricket Club v Kurunegala Youth Cricket Club",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Colts Cricket Club"
+        },
+        {
+         "displayName": "Kurunegala Youth Cricket Club"
+        }
+       ]
+      },
+      {
+       "id": "1560167",
+       "date": "2026-12-27T04:30:00Z",
+       "name": "Panadura Sports Club v Ace Capital Cricket Club",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Panadura Sports Club"
+        },
+        {
+         "displayName": "Ace Capital Cricket Club"
+        }
+       ]
+      },
+      {
+       "id": "1560166",
+       "date": "2026-12-27T04:30:00Z",
+       "name": "Police Sports Club v Nugegoda Sports Welfare Club",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Police Sports Club"
+        },
+        {
+         "displayName": "Nugegoda Sports Welfare Club"
+        }
+       ]
+      },
+      {
+       "id": "1560168",
+       "date": "2026-12-27T04:30:00Z",
+       "name": "Tamil Union Cricket and Athletic Club v Bloomfield Cricket and Athletic Club",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Tamil Union Cricket and Athletic Club"
+        },
+        {
+         "displayName": "Bloomfield Cricket and Athletic Club"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "24198",
+     "name": "England tour of South Africa 2026/27",
+     "events": [
+      {
+       "id": "1525672",
+       "date": "2026-12-26T08:00:00Z",
+       "name": "South Africa v England",
+       "status": "post",
+       "class": {
+        "internationalClassId": "1",
+        "generalClassCard": "Test",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "South Africa"
+        },
+        {
+         "displayName": "England"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "23118",
+     "name": "Jay Trophy (Men's Elite Cup)",
+     "events": [
+      {
+       "id": "1568178",
+       "date": "2026-12-28T03:45:00Z",
+       "name": "Madhesh Province v Tribhuwan Army Club",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "Other match",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Madhesh Province"
+        },
+        {
+         "displayName": "Tribhuwan Army Club"
+        }
+       ]
+      },
+      {
+       "id": "1568179",
+       "date": "2026-12-28T03:45:00Z",
+       "name": "Nepal APF Club v Sudur Paschim Province",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "Other match",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Nepal APF Club"
+        },
+        {
+         "displayName": "Sudur Paschim Province"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "23175",
+     "name": "Indian Street Premier League",
+     "events": [
+      {
+       "id": "1564806",
+       "date": "2026-12-28T12:00:00Z",
+       "name": "Chennai Singams v Falcon Risers Hyderabad",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "Other OD",
+        "eventType": "ODI"
+       },
+       "competitors": [
+        {
+         "displayName": "Chennai Singams"
+        },
+        {
+         "displayName": "Falcon Risers Hyderabad"
+        }
+       ]
+      },
+      {
+       "id": "1564807",
+       "date": "2026-12-28T14:30:00Z",
+       "name": "Srinagar Ke Veer v Tiigers Of Kolkata",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "Other OD",
+        "eventType": "ODI"
+       },
+       "competitors": [
+        {
+         "displayName": "Srinagar Ke Veer"
+        },
+        {
+         "displayName": "Tiigers Of Kolkata"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "21185",
+     "name": "CSA 4-Day Series Division 1",
+     "events": [
+      {
+       "id": "1551686",
+       "date": "2026-12-27T08:00:00Z",
+       "name": "Boland v Western Province",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Boland"
+        },
+        {
+         "displayName": "Western Province"
+        }
+       ]
+      },
+      {
+       "id": "1551687",
+       "date": "2026-12-27T08:00:00Z",
+       "name": "Knights v Titans",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "Knights"
+        },
+        {
+         "displayName": "Titans"
+        }
+       ]
+      },
+      {
+       "id": "1551688",
+       "date": "2026-12-27T08:00:00Z",
+       "name": "North West v Dolphins",
+       "status": "in",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "First-class",
+        "eventType": "Test"
+       },
+       "competitors": [
+        {
+         "displayName": "North West"
+        },
+        {
+         "displayName": "Dolphins"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "22581",
+     "name": "President's Cup Grade-I (1-Day)",
+     "events": [
+      {
+       "id": "1568435",
+       "date": "2026-12-28T05:00:00Z",
+       "name": "Hyderabad Kingsmen Academy v Markhor IT Solutions",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "List A",
+        "eventType": "ODI"
+       },
+       "competitors": [
+        {
+         "displayName": "Hyderabad Kingsmen Academy"
+        },
+        {
+         "displayName": "Markhor IT Solutions"
+        }
+       ]
+      },
+      {
+       "id": "1568436",
+       "date": "2026-12-28T05:00:00Z",
+       "name": "Ghani v State Bank of Pakistan",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "List A",
+        "eventType": "ODI"
+       },
+       "competitors": [
+        {
+         "displayName": "Ghani"
+        },
+        {
+         "displayName": "State Bank of Pakistan"
+        }
+       ]
+      },
+      {
+       "id": "1568437",
+       "date": "2026-12-28T05:00:00Z",
+       "name": "Khan Research Laboratories v Sui Northern Gas Pipelines Limited",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "List A",
+        "eventType": "ODI"
+       },
+       "competitors": [
+        {
+         "displayName": "Khan Research Laboratories"
+        },
+        {
+         "displayName": "Sui Northern Gas Pipelines Limited"
+        }
+       ]
+      },
+      {
+       "id": "1568438",
+       "date": "2026-12-28T05:00:00Z",
+       "name": "Oil & Gas Development Company Limited v Pakistan Television",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "List A",
+        "eventType": "ODI"
+       },
+       "competitors": [
+        {
+         "displayName": "Oil & Gas Development Company Limited"
+        },
+        {
+         "displayName": "Pakistan Television"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "1568149",
+     "name": "BCB D3 Trophy T20 2026/27",
+     "events": [
+      {
+       "id": "1568163",
+       "date": "2026-12-28T06:30:00Z",
+       "name": "Acme v Walton",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "Twenty20",
+        "eventType": "T20"
+       },
+       "competitors": [
+        {
+         "displayName": "Acme"
+        },
+        {
+         "displayName": "Walton"
+        }
+       ]
+      },
+      {
+       "id": "1568164",
+       "date": "2026-12-28T12:00:00Z",
+       "name": "Fortune v Seven Rings",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "Twenty20",
+        "eventType": "T20"
+       },
+       "competitors": [
+        {
+         "displayName": "Fortune"
+        },
+        {
+         "displayName": "Seven Rings"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "8044",
+     "name": "Big Bash League",
+     "events": [
+      {
+       "id": "1545512",
+       "date": "2026-12-28T08:15:00Z",
+       "name": "Brisbane Heat v Adelaide Strikers",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassCard": "Twenty20",
+        "eventType": "T20"
+       },
+       "competitors": [
+        {
+         "displayName": "Brisbane Heat"
+        },
+        {
+         "displayName": "Adelaide Strikers"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
