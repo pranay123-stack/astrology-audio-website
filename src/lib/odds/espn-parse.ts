@@ -139,6 +139,11 @@ export interface MatchCard {
   /** When "Show prediction" works: from 10 minutes after the toss until the match ends. */
   opensAt: number;
   endsAt: number;
+  /**
+   * The toss as the database recorded it: its time (UTC ms), or null while no toss has been seen.
+   * Absent when there is no record to go by; then the toss is taken as 30 minutes before the start.
+   */
+  tossAt?: number | null;
 }
 
 export const matchCard = (m: Match): MatchCard => ({
@@ -155,6 +160,25 @@ export const matchCard = (m: Match): MatchCard => ({
   opensAt: m.startMs - TOSS_BEFORE_START_MS + OPENS_AFTER_TOSS_MS,
   endsAt: m.startMs + m.hours * HOUR_MS,
 });
+
+/**
+ * The card with the recorded toss: the prediction opens 10 minutes after the toss was first seen
+ * (or after the start, if it was only noticed later). `firstSeen` null: no toss seen yet.
+ */
+export function withToss(c: MatchCard, firstSeen: number | null): MatchCard {
+  if (firstSeen === null) return { ...c, tossAt: null };
+  const tossAt = Math.min(firstSeen, c.startMs);
+  return { ...c, tossAt, opensAt: tossAt + OPENS_AFTER_TOSS_MS };
+}
+
+/** Where a match stands for a visitor: not open yet, waiting for the toss, open, or over. */
+export type CardWindow = "early" | "toss" | "open" | "ended";
+
+export function cardWindow(c: MatchCard, now: number): CardWindow {
+  if (c.state === "post" || now >= c.endsAt) return "ended";
+  if (now < c.opensAt) return "early";
+  return c.tossAt === null ? "toss" : "open";
+}
 
 /** The UTC dates (YYYYMMDD) ESPN's scoreboard needs to cover a local day, plus the day before. */
 export function espnDates(fromMs: number, toMs: number): string[] {

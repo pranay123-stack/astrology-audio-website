@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy } from "lucide-react";
 import { listMatches, readMatch, refreshOdds, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
-import { espnDates, espnFixtures, ESPN_HEADER_URL, ESPN_SUMMARY_URL, matchCard, playableMatches, type MatchCard } from "@/lib/odds/espn-parse";
+import { cardWindow, espnDates, espnFixtures, ESPN_HEADER_URL, ESPN_SUMMARY_URL, matchCard, playableMatches, withToss, type MatchCard } from "@/lib/odds/espn-parse";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
@@ -119,7 +119,9 @@ export function NakshatraDashaApp() {
       if (matches) {
         if (res.detail) console.warn("Server could not reach ESPN:", res.detail);
         setViaBrowser(true);
-        setList({ ok: true, matches, admin: !!res.admin, now: Date.now() });
+        const tosses = res.tosses;
+        const withTosses = tosses ? matches.map((m) => withToss(m, tosses[m.event] ?? null)) : matches;
+        setList({ ok: true, matches: withTosses, admin: !!res.admin, now: Date.now() });
         setLoading(false);
         return;
       }
@@ -189,7 +191,7 @@ export function NakshatraDashaApp() {
       if (res.locked) {
         setError(n.lockedShow);
         window.scrollTo({ top: 0, behavior: "smooth" });
-      } else if (res.closed) setError(res.closed === "early" && res.opensAt ? r.opensAt(clock(res.opensAt)) : r.ended);
+      } else if (res.closed) setError(res.closed === "early" && res.opensAt ? r.opensAt(clock(res.opensAt)) : res.closed === "toss" ? r.waitingTossLong : r.ended);
       else setError(res.error);
       return;
     }
@@ -281,7 +283,8 @@ export function NakshatraDashaApp() {
             {matches.map((m) => {
               const key = keyOf(m);
               const phase = phaseOf(m, now);
-              const canShow = isAdmin || (phase !== "ended" && now >= m.opensAt);
+              const win = cardWindow(m, now);
+              const canShow = isAdmin || win === "open";
               return (
                 <li
                   key={key}
@@ -316,7 +319,7 @@ export function NakshatraDashaApp() {
                       </button>
                     ) : (
                       <p className="rounded-xl border border-line px-3 py-2 text-center text-sm text-muted" data-testid="nak-closed">
-                        {phase === "ended" || now >= m.endsAt ? r.endedShort : r.opensShort(clock(m.opensAt))}
+                        {win === "ended" ? r.endedShort : win === "toss" ? r.waitingToss : m.tossAt == null ? r.opensShort(clock(m.opensAt)) : r.opensExact(clock(m.opensAt))}
                       </p>
                     )}
                   </div>

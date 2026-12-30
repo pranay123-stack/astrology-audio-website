@@ -9,7 +9,7 @@ import aucklandBat from "../fixtures/espn/summary-auckland-bat.json";
 import ndField from "../fixtures/espn/summary-nd-field.json";
 import perthPre from "../fixtures/espn/summary-bbl-perth-pre.json";
 import heatStrikers from "../fixtures/espn/summary-bbl-heat-strikers-2026-12-28.json";
-import { battingFirst, espnFixtures, formatOf, isInternationalSeries, matchCard, parseToss, playableMatches } from "@/lib/odds/espn-parse";
+import { battingFirst, cardWindow, espnFixtures, formatOf, isInternationalSeries, matchCard, parseToss, playableMatches, withToss } from "@/lib/odds/espn-parse";
 import { pickFixture } from "@/lib/odds/match";
 
 // Real snapshots from The Odds API, 30 Dec 2026 (events list and one BBL match's odds, AU + UK books).
@@ -195,5 +195,37 @@ describe("repick: the live odds move only the picks that came from the odds", ()
   });
   it("waiting for the toss is not changed by the odds", () => {
     expect(repick({ status: "toss" }, 1)).toEqual({ status: "toss" });
+  });
+});
+
+describe("the recorded toss decides when the prediction opens", () => {
+  // Real records: the database's ESPN poll first saw this toss at 2026-12-30T07:00:01Z, i.e. only
+  // when polling began, after the 04:45 start; Perth Scorchers v Sydney Thunder (08:15) had none yet.
+  const at = (iso: string) => Date.parse(iso);
+  const list = playableMatches(espnFixtures(header30), at("2026-12-29T18:30:00Z"), at("2026-12-30T18:30:00Z"), at("2026-12-30T05:29:19Z"));
+  const nd = matchCard(list.find((m) => m.home === "Northern Districts")!);
+  const perth = matchCard(list.find((m) => m.home === "Perth Scorchers")!);
+
+  it("opens 10 minutes after the toss; a toss noticed only after the start counts from the start", () => {
+    const seenLate = withToss(nd, at("2026-12-30T07:00:01Z"));
+    expect(new Date(seenLate.tossAt!).toISOString()).toBe("2026-12-30T04:45:00.000Z");
+    expect(new Date(seenLate.opensAt).toISOString()).toBe("2026-12-30T04:55:00.000Z");
+    // A toss seen 33 minutes before the start: open 10 minutes later, not at the usual estimate.
+    const seen = withToss(perth, at("2026-12-30T07:42:00Z"));
+    expect(new Date(seen.opensAt).toISOString()).toBe("2026-12-30T07:52:00.000Z");
+    expect(cardWindow(seen, at("2026-12-30T07:51:59Z"))).toBe("early");
+    expect(cardWindow(seen, at("2026-12-30T07:52:00Z"))).toBe("open");
+  });
+
+  it("without a recorded toss it never opens: it waits for one", () => {
+    const none = withToss(perth, null);
+    expect(cardWindow(none, at("2026-12-30T07:00:00Z"))).toBe("early");
+    expect(cardWindow(none, at("2026-12-30T08:30:00Z"))).toBe("toss");
+  });
+
+  it("with no records at all (local mode) the usual estimate applies, and the end closes it", () => {
+    expect(cardWindow(perth, at("2026-12-30T07:55:00Z"))).toBe("open");
+    expect(cardWindow(perth, at("2026-12-30T12:15:00Z"))).toBe("ended");
+    expect(cardWindow({ ...withToss(perth, at("2026-12-30T07:40:00Z")), state: "post" }, at("2026-12-30T09:00:00Z"))).toBe("ended");
   });
 });

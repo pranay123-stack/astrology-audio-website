@@ -9,7 +9,8 @@ import { getToolAccess, spendTry, type ToolAccess } from "@/lib/auth/tool-access
 import { matchPattern, type BatCall } from "@/lib/kp/match-patterns";
 import { astroPick, matchVerdict, type AstroPick, type Side, type Verdict } from "@/lib/kp/match-verdict";
 import { espnMatch, espnMatches, espnToss, type Match } from "@/lib/odds/espn";
-import { battingFirst, FORMAT_HOURS, matchCard, parseToss, type MatchCard } from "@/lib/odds/espn-parse";
+import { battingFirst, cardWindow, FORMAT_HOURS, matchCard, parseToss, withToss, type MatchCard } from "@/lib/odds/espn-parse";
+import { recordedTosses, recordedTossesBetween } from "@/lib/odds/toss-store";
 import { lookupMarket } from "@/lib/odds/the-odds-api";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -54,12 +55,20 @@ export interface AdminDetail {
 export type ListResponse =
   | { ok: true; matches: MatchCard[]; admin: boolean; now: number }
   /** `browser`: the server could not reach ESPN; the page loads the list itself. `detail`: the cause, for the administrator. */
-  | { ok: false; error: string; browser?: true; admin?: boolean; detail?: string };
+  | {
+      ok: false;
+      error: string;
+      browser?: true;
+      admin?: boolean;
+      detail?: string;
+      /** With `browser`: the recorded toss times (UTC ms) by ESPN event id, or null without records. */
+      tosses?: Record<string, number> | null;
+    };
 
 export type MatchResponse =
   | { ok: true; reading: MatchReading; admin: AdminDetail | null; access: ToolAccess }
   /** `closed`: outside the prediction window ("early": it opens at `opensAt`; "ended": the match is over). */
-  | { ok: false; error: string; locked?: true; closed?: "early" | "ended"; opensAt?: number; access?: ToolAccess };
+  | { ok: false; error: string; locked?: true; closed?: "early" | "toss" | "ended"; opensAt?: number; access?: ToolAccess };
 
 async function clientIp(): Promise<string> {
   const h = await headers();
@@ -82,12 +91,22 @@ export async function listMatches(range: { from: number; to: number }): Promise<
   if (!admin && (from > now + 36 * HOUR_MS || to < now - 36 * HOUR_MS)) return { ok: false, error: "Only today's matches are shown." };
   try {
     // League matches only: the favourite rule is for them.
-    return { ok: true, matches: (await espnMatches(from, to)).filter((m) => !m.international).map(matchCard), admin, now };
+    const cards = (await espnMatches(from, to)).filter((m) => !m.international).map(matchCard);
+    const tosses = await recordedTosses(cards.map((c) => c.event));
+    const matches = tosses ? cards.map((c) => withToss(c, tosses.get(c.event)?.firstSeen ?? null)) : cards;
+    return { ok: true, matches, admin, now };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     console.error("match list failed", detail);
-    return { ok: false, browser: true, admin, error: "Today's matches could not be loaded. Please try again in a minute.", ...(admin ? { detail } : {}) };
+    // The browser loads the list from ESPN itself; it gets the recorded toss times of the last day.
+    const tosses = await recordedTossTimes(from, to);
+    return { ok: false, browser: true, admin, tosses, error: "Today's matches could not be loaded. Please try again in a minute.", ...(admin ? { detail } : {}) };
   }
+}
+
+async function recordedTossTimes(from: number, to: number): Promise<Record<string, number> | null> {
+  const recent = await recordedTossesBetween(from - 36 * HOUR_MS, to);
+  return recent ? Object.fromEntries([...recent].map(([event, t]) => [event, t.firstSeen])) : null;
 }
 
 const Id = z.string().regex(/^\d{1,12}$/);
@@ -138,11 +157,16 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
   if (m.international) return { ok: false, error: "Predictions are given for league matches only." };
 
   const isAdmin = !!(await getAdmin());
-  const c = matchCard(m);
+  // The toss as the database recorded it from ESPN (with the time it was first seen).
+  const recorded = await recordedTosses([m.event]);
+  const tossRecord = recorded?.get(m.event) ?? null;
+  const c = recorded ? withToss(matchCard(m), tossRecord?.firstSeen ?? null) : matchCard(m);
   const now = Date.now();
-  if (!isAdmin && now < c.opensAt) return { ok: false, closed: "early", opensAt: c.opensAt, error: "The prediction opens 10 minutes after the toss." };
+  const win = cardWindow(c, now);
+  if (!isAdmin && win === "early") return { ok: false, closed: "early", opensAt: c.opensAt, error: "The prediction opens 10 minutes after the toss." };
+  if (!isAdmin && win === "toss") return { ok: false, closed: "toss", error: "The toss has not been announced yet. Please check again in a few minutes." };
   // Over when ESPN says so (a T20 often finishes inside its 4 hours) or its time is up.
-  if (!isAdmin && (m.state === "post" || now >= c.endsAt)) return { ok: false, closed: "ended", error: "This match has ended, so there is no prediction." };
+  if (!isAdmin && win === "ended") return { ok: false, closed: "ended", error: "This match has ended, so there is no prediction." };
   const gate = isAdmin ? { ok: true, access: await getToolAccess("nak") } : await spendTry("nak");
   if (!gate.ok) return { ok: false, locked: true, error: "Your free tries are used up. Sign in as a member to continue.", access: gate.access };
 
@@ -175,7 +199,15 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
     const t = parseToss({ notes: parsed.data.browser?.tossNote ? [{ type: "toss", text: parsed.data.browser.tossNote }] : [] });
     return { status: "found" as const, toss: t, battingFirst: t ? battingFirst(t, match.home, match.away) : null };
   };
-  const toss = fromBrowser ? browserToss() : await espnToss(m).then((r) => (r.status === "error" && parsed.data.browser ? browserToss() : r));
+  const recordedToss = () => {
+    const t = parseToss({ notes: [{ type: "toss", text: tossRecord?.text ?? "" }] });
+    return { status: "found" as const, toss: t, battingFirst: t ? battingFirst(t, match.home, match.away) : null };
+  };
+  const toss = tossRecord
+    ? recordedToss()
+    : fromBrowser
+      ? browserToss()
+      : await espnToss(m).then((r) => (r.status === "error" && parsed.data.browser ? browserToss() : r));
   const batFirst: Side | null = toss.status === "found" && toss.battingFirst ? (toss.battingFirst === m.home ? 1 : 2) : null;
   const calls: Record<string, BatCall> = {};
   for (const w of windows)
