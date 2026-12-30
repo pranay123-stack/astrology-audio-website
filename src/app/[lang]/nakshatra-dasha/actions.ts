@@ -2,59 +2,19 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
-import { nakshatraWindow, type NakshatraWindow } from "@/lib/kp/engine";
-import { nakshatraDashaTree } from "@/lib/kp/lords";
 import { getAdmin } from "@/lib/auth/admin";
 import { getToolAccess, spendTry, type ToolAccess } from "@/lib/auth/tool-access";
-import { matchPattern, type BatCall } from "@/lib/kp/match-patterns";
-import { astroPick, matchVerdict, type AstroPick, type Side, type Verdict } from "@/lib/kp/match-verdict";
-import { espnMatch, espnMatches, espnToss, type Match } from "@/lib/odds/espn";
-import { battingFirst, cardWindow, FORMAT_HOURS, matchCard, parseToss, withToss, type MatchCard } from "@/lib/odds/espn-parse";
-import { favouriteLock, recordedTosses, recordedTossesBetween } from "@/lib/odds/toss-store";
-import { lookupMarket } from "@/lib/odds/the-odds-api";
+import { liveMarket, lockedFavourite, predictMatch, type AdminDetail, type Market, type MatchReading } from "@/lib/kp/match-predict";
+import type { Side } from "@/lib/kp/match-verdict";
+import { espnMatch, espnMatches, type Match } from "@/lib/odds/espn";
+import { cardWindow, FORMAT_HOURS, matchCard, withToss, type MatchCard } from "@/lib/odds/espn-parse";
+import { predictionsFor, type PredictionRecord } from "@/lib/odds/predictions";
+import { recordedTosses, recordedTossesBetween } from "@/lib/odds/toss-store";
 import { rateLimit } from "@/lib/rate-limit";
 
 const HOUR_MS = 3_600_000;
 
-export type { MatchCard };
-
-/**
- * What every visitor sees: the two teams, which one the odds make favourite, and the astrologer's
- * team (65%; the other 35%). Never the dasha, the pattern, the toss or the odds prices.
- */
-export interface MatchReading {
-  at: number;
-  hours: number;
-  leagueName: string;
-  format: "T20" | "ODI";
-  /** ESPN's names: home, away. */
-  teams: [string, string];
-  /** Side 1 or 2 (of `teams`) with the lower live match-winner odds now; null without odds. */
-  oddsFavourite: Side | null;
-  /** The live median match-winner odds of `teams` (decimal); null without odds. */
-  odds: [number, number] | null;
-  pick: AstroPick;
-}
-
-export type Market =
-  | { status: "off" | "notFound" | "error" }
-  | { status: "found"; sportTitle: string; names: [string, string]; prices: [number, number] | null; books: number; checkedAt: number };
-
-/** For the administrator only: the Nakshatra Dasha of the match, its pattern and the toss. */
-export interface AdminDetail {
-  windows: NakshatraWindow[];
-  /** "Ke-Me" → its call, for the main periods that run in these nakshatras. */
-  calls: Record<string, BatCall>;
-  /** The pattern of the period running when play begins. */
-  call: BatCall | null;
-  batFirst: Side | null;
-  toss: { status: "error" } | { status: "found"; text: string | null };
-  verdict: Verdict;
-  /** The live match-winner odds. */
-  market: Market;
-  /** The favourite locked when the prediction opened (it decides the 65% team without a pattern). */
-  lock: { team: string; at: number } | null;
-}
+export type { AdminDetail, Market, MatchCard, MatchReading, PredictionRecord };
 
 export type ListResponse =
   | { ok: true; matches: MatchCard[]; admin: boolean; now: number }
@@ -92,7 +52,6 @@ export async function listMatches(range: { from: number; to: number }): Promise<
   const admin = !!(await getAdmin());
   const now = Date.now();
   const { from, to } = parsed.data;
-  if (!admin && (from > now + 36 * HOUR_MS || to < now - 36 * HOUR_MS)) return { ok: false, error: "Only today's matches are shown." };
   try {
     // League T20 matches only (one-day and international matches are not predicted).
     const cards = (await espnMatches(from, to)).filter((m) => !m.international && m.format === "T20").map(matchCard);
@@ -175,94 +134,9 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
   const gate = isAdmin ? { ok: true, access: await getToolAccess("nak") } : await spendTry("nak");
   if (!gate.ok) return { ok: false, locked: true, error: "Your free tries are used up. Sign in as a member to continue.", access: gate.access };
 
-  // The market favourite from the live match-winner odds (finding the match is free; its prices
-  // cost credits and are cached for two minutes).
-  const lookup = await lookupMarket(m.home, m.away, m.startMs, true);
-  const market: Market =
-    lookup.status === "found"
-      ? { status: "found", sportTitle: lookup.sportTitle, names: lookup.names, prices: lookup.prices, books: lookup.books, checkedAt: lookup.checkedAt }
-      : { status: lookup.status };
-  const favourite: Side | null =
-    market.status === "found" && market.prices && market.prices[0] !== market.prices[1] ? (market.prices[0] < market.prices[1] ? 1 : 2) : null;
-
-  // The Nakshatra Dasha of the match, its pattern and the toss: they name the astrologer's team.
-  let windows: NakshatraWindow[];
-  try {
-    windows = [nakshatraWindow(m.startMs)];
-    // A nakshatra lasts 23+ hours, so an 8-hour match crosses at most one edge.
-    if (windows[0].end < c.endsAt) windows.push(nakshatraWindow(windows[0].end));
-  } catch (err) {
-    console.error("nakshatra window failed", err);
-    return { ok: false, error: "The Moon's position could not be calculated." };
-  }
-  const first = windows[0];
-  const start = m.startMs;
-  const running = nakshatraDashaTree(first.lord, first.start, first.end, 1).find((p) => p.start <= start && start < p.end);
-  const call = running ? matchPattern(first.lord, running.lord) : null;
-  const match = m;
-  const browserToss = () => {
-    const t = parseToss({ notes: parsed.data.browser?.tossNote ? [{ type: "toss", text: parsed.data.browser.tossNote }] : [] });
-    return { status: "found" as const, toss: t, battingFirst: t ? battingFirst(t, match.home, match.away) : null };
-  };
-  const recordedToss = () => {
-    const t = parseToss({ notes: [{ type: "toss", text: tossRecord?.text ?? "" }] });
-    return { status: "found" as const, toss: t, battingFirst: t ? battingFirst(t, match.home, match.away) : null };
-  };
-  const toss = tossRecord
-    ? recordedToss()
-    : fromBrowser
-      ? browserToss()
-      : await espnToss(m).then((r) => (r.status === "error" && parsed.data.browser ? browserToss() : r));
-  const batFirst: Side | null = toss.status === "found" && toss.battingFirst ? (toss.battingFirst === m.home ? 1 : 2) : null;
-  const calls: Record<string, BatCall> = {};
-  for (const w of windows)
-    for (const p of nakshatraDashaTree(w.lord, w.start, w.end, 1)) {
-      const cl = matchPattern(w.lord, p.lord);
-      if (cl) calls[`${w.lord}-${p.lord}`] = cl;
-    }
-  // Without a pattern, the 65% team is the one that was not the favourite when the prediction
-  // opened: that favourite is locked once and kept for the whole match.
-  const locked = await lockedFavourite(m.event, [m.home, m.away], favourite, cardWindow(c, Date.now()) === "open");
-  const reading: MatchReading = {
-    at: m.startMs,
-    hours: m.hours,
-    leagueName: m.leagueName,
-    format: m.format,
-    teams: [m.home, m.away],
-    oddsFavourite: favourite,
-    odds: market.status === "found" ? market.prices : null,
-    pick: astroPick({ call, batFirst, favourite: locked.side }),
-  };
-  if (!isAdmin) return { ok: true, reading, admin: null, access: gate.access };
-  const admin: AdminDetail = {
-    windows,
-    calls,
-    call,
-    batFirst,
-    toss: toss.status === "found" ? { status: "found", text: toss.toss ? `${toss.toss.winner}, elected to ${toss.toss.choice} first` : null } : { status: "error" },
-    verdict: matchVerdict({ call, batFirst, favourite: locked.side, international: false }),
-    market,
-    lock: locked.lock,
-  };
-  return { ok: true, reading, admin, access: gate.access };
-}
-
-/**
- * The favourite that decides the 65% team: the one locked when the prediction opened. `open`: the
- * prediction is open now, so a match without a lock gets the current favourite locked. Without a
- * store (local data mode) the live favourite is used as it is.
- */
-async function lockedFavourite(
-  event: string,
-  teams: [string, string],
-  live: Side | null,
-  open: boolean,
-): Promise<{ side: Side | null; lock: { team: string; at: number } | null }> {
-  const lock = await favouriteLock(event, open && live !== null ? teams[live - 1] : null);
-  if (lock === undefined) return { side: live, lock: null };
-  if (!lock) return { side: null, lock: null };
-  const side: Side | null = lock.team === teams[0] ? 1 : lock.team === teams[1] ? 2 : null;
-  return { side, lock };
+  const res = await predictMatch(m, c, tossRecord, { fromBrowser, browserTossNote: parsed.data.browser?.tossNote ?? null });
+  if (!res.ok) return { ok: false, error: res.error };
+  return { ok: true, reading: res.reading, admin: isAdmin ? res.admin : null, access: gate.access };
 }
 
 const OddsPick = z.object({ event: Id, home: z.string().min(1).max(120), away: z.string().min(1).max(120), startMs: z.number().int() });
@@ -285,17 +159,24 @@ export async function refreshOdds(input: z.input<typeof OddsPick>): Promise<Odds
   // Only around a match that has started or is about to (an 8-hour one-day match plus delays).
   if (startMs > now + HOUR_MS || startMs < now - 12 * HOUR_MS) return { ok: false };
   if (!rateLimit(`nakodds:${await clientIp()}`, 60, 60 * 60 * 1000).ok) return { ok: false };
-  const lookup = await lookupMarket(home, away, startMs, true);
-  const market: Market =
-    lookup.status === "found"
-      ? { status: "found", sportTitle: lookup.sportTitle, names: lookup.names, prices: lookup.prices, books: lookup.books, checkedAt: lookup.checkedAt }
-      : { status: lookup.status };
-  const oddsFavourite: Side | null =
-    market.status === "found" && market.prices && market.prices[0] !== market.prices[1] ? (market.prices[0] < market.prices[1] ? 1 : 2) : null;
+  const { market, favourite: oddsFavourite } = await liveMarket(home, away, startMs);
   // Open once the recorded toss is 10 minutes old, or once the match has started.
   const toss = (await recordedTosses([event]))?.get(event);
   const open = now >= startMs || (toss !== undefined && now >= Math.min(toss.firstSeen, startMs) + 10 * 60_000);
   const locked = await lockedFavourite(event, [home, away], oddsFavourite, open);
   const isAdmin = !!(await getAdmin());
   return { ok: true, oddsFavourite, odds: market.status === "found" ? market.prices : null, lockedFavourite: locked.side, market: isAdmin ? market : null };
+}
+
+const Events = z.array(Id).max(200);
+
+/**
+ * The prediction records of these matches (free, no try): what was predicted when the prediction
+ * opened and, once the match is over, whether it passed or failed. Never the dasha or the pattern.
+ */
+export async function matchResults(events: string[]): Promise<Record<string, PredictionRecord>> {
+  const parsed = Events.safeParse(events);
+  if (!parsed.success) return {};
+  if (!rateLimit(`nakresults:${await clientIp()}`, 120, 10 * 60 * 1000).ok) return {};
+  return predictionsFor(parsed.data);
 }

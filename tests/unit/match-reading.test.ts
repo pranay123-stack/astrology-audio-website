@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import events from "../fixtures/odds/cricket-events-2026-12-30.json";
 import adelaideStars from "../fixtures/odds/bbl-adelaide-stars-odds-2026-12-30.json";
 import { isInternational, marketPrices, pickEvent, teamScore, type OddsBookmaker, type OddsEvent } from "@/lib/odds/match";
-import { astroPick, repick, matchVerdict, OTHER_WIN_PERCENT, PICK_WIN_PERCENT } from "@/lib/kp/match-verdict";
+import { astroPick, repick, resultOf, matchVerdict, OTHER_WIN_PERCENT, PICK_WIN_PERCENT } from "@/lib/kp/match-verdict";
 import header30 from "../fixtures/espn/header-2026-12-30.json";
 import header28 from "../fixtures/espn/header-2026-12-28.json";
+import header30results from "../fixtures/espn/header-2026-12-30-results.json";
 import aucklandBat from "../fixtures/espn/summary-auckland-bat.json";
 import ndField from "../fixtures/espn/summary-nd-field.json";
 import perthPre from "../fixtures/espn/summary-bbl-perth-pre.json";
@@ -233,5 +234,29 @@ describe("the recorded toss decides when the prediction opens", () => {
     expect(cardWindow(perth, at("2026-12-30T07:55:00Z"))).toBe("open");
     expect(cardWindow(perth, at("2026-12-30T12:15:00Z"))).toBe("ended");
     expect(cardWindow({ ...withToss(perth, at("2026-12-30T07:40:00Z")), state: "post" }, at("2026-12-30T09:00:00Z"))).toBe("ended");
+  });
+});
+
+describe("results: the winner from ESPN, and pass / fail against the recorded prediction", () => {
+  // Real scoreboard after the day's matches; Sydney Thunder beat Perth Scorchers (195/7 v 112).
+  const fixtures = espnFixtures(header30results);
+  const byTeams = (a: string) => fixtures.find((f) => f.home === a)!;
+
+  it("reads the winner of finished matches only", () => {
+    expect(byTeams("Perth Scorchers")).toMatchObject({ state: "post", winner: "Sydney Thunder" });
+    expect(byTeams("Canterbury")).toMatchObject({ state: "post", winner: "Canterbury" });
+    expect(byTeams("Otago Women").winner).toBe("Otago Women");
+  });
+
+  it("a finished match with no winner (a draw) has none", () => {
+    const draw = fixtures.find((f) => f.home === "Colombo Cricket Club")!;
+    expect(draw.state).toBe("post");
+    expect(draw.winner).toBeNull();
+  });
+
+  it("pass when the astrologer's team won, fail when it lost, no result without a winner", () => {
+    expect(resultOf("Sydney Thunder", byTeams("Perth Scorchers").winner ?? null)).toBe("pass");
+    expect(resultOf("Perth Scorchers", byTeams("Perth Scorchers").winner ?? null)).toBe("fail");
+    expect(resultOf("Colombo Cricket Club", null)).toBe("no_result");
   });
 });

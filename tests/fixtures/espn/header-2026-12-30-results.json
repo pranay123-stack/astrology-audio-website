@@ -1,0 +1,357 @@
+{
+ "note": "Real ESPN cricket scoreboard header for 2026-12-30, fetched 2026-12-30 ~14:10 UTC after the day's matches finished; trimmed to the fields the site reads.",
+ "sports": [
+  {
+   "leagues": [
+    {
+     "id": "1560145",
+     "name": "Major League 4-day Tournament 2026/27",
+     "events": [
+      {
+       "id": "1560165",
+       "date": "2026-12-27T04:30:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "4",
+        "generalClassCard": "First-class",
+        "name": "First-class matches",
+        "eventType": "Test"
+       },
+       "name": "Burgher Recreation Club v Badureliya Sports Club",
+       "competitors": [
+        {
+         "displayName": "Burgher Recreation Club",
+         "winner": false,
+         "score": "142 & 369/7d",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Badureliya Sports Club",
+         "winner": true,
+         "score": "179 & 335/3 (82.1 ov, target 333)",
+         "homeAway": "away"
+        }
+       ]
+      },
+      {
+       "id": "1560169",
+       "date": "2026-12-27T04:30:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "4",
+        "generalClassCard": "First-class",
+        "name": "First-class matches",
+        "eventType": "Test"
+       },
+       "name": "Colombo Cricket Club v Sinhalese Sports Club",
+       "competitors": [
+        {
+         "displayName": "Colombo Cricket Club",
+         "winner": false,
+         "score": "609/5d",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Sinhalese Sports Club",
+         "winner": false,
+         "score": "280 & 292/5 (88 ov)",
+         "homeAway": "away"
+        }
+       ]
+      },
+      {
+       "id": "1560164",
+       "date": "2026-12-27T04:30:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "4",
+        "generalClassCard": "First-class",
+        "name": "First-class matches",
+        "eventType": "Test"
+       },
+       "name": "Colts Cricket Club v Kurunegala Youth Cricket Club",
+       "competitors": [
+        {
+         "displayName": "Colts Cricket Club",
+         "winner": true,
+         "score": "470 & 116/1 (16.3 ov, target 116)",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Kurunegala Youth Cricket Club",
+         "winner": false,
+         "score": "292 & 293",
+         "homeAway": "away"
+        }
+       ]
+      },
+      {
+       "id": "1560167",
+       "date": "2026-12-27T04:30:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "4",
+        "generalClassCard": "First-class",
+        "name": "First-class matches",
+        "eventType": "Test"
+       },
+       "name": "Panadura Sports Club v Ace Capital Cricket Club",
+       "competitors": [
+        {
+         "displayName": "Panadura Sports Club",
+         "winner": false,
+         "score": "218 & 249 (64.4 ov, target 399)",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Ace Capital Cricket Club",
+         "winner": true,
+         "score": "336 & 280",
+         "homeAway": "away"
+        }
+       ]
+      },
+      {
+       "id": "1560166",
+       "date": "2026-12-27T04:30:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "4",
+        "generalClassCard": "First-class",
+        "name": "First-class matches",
+        "eventType": "Test"
+       },
+       "name": "Police Sports Club v Nugegoda Sports Welfare Club",
+       "competitors": [
+        {
+         "displayName": "Police Sports Club",
+         "winner": false,
+         "score": "176 & 227 (64.2 ov, target 446)",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Nugegoda Sports Welfare Club",
+         "winner": true,
+         "score": "428 & 193/6d",
+         "homeAway": "away"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "8819",
+     "name": "New Zealand Cricket Women's Twenty20",
+     "events": [
+      {
+       "id": "1558128",
+       "date": "2026-12-29T23:00:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "17",
+        "generalClassCard": "Women's T20",
+        "name": "",
+        "eventType": ""
+       },
+       "name": "Canterbury Women v Auckland Women",
+       "competitors": [
+        {
+         "displayName": "Canterbury Women",
+         "winner": false,
+         "score": "139/8 (20 ov, target 195)",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Auckland Women",
+         "winner": true,
+         "score": "194/5",
+         "homeAway": "away"
+        }
+       ]
+      },
+      {
+       "id": "1558129",
+       "date": "2026-12-29T23:30:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "17",
+        "generalClassCard": "Women's T20",
+        "name": "",
+        "eventType": ""
+       },
+       "name": "Otago Women v Wellington Women",
+       "competitors": [
+        {
+         "displayName": "Otago Women",
+         "winner": true,
+         "score": "175/7",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Wellington Women",
+         "winner": false,
+         "score": "147/9 (20 ov, target 176)",
+         "homeAway": "away"
+        }
+       ]
+      },
+      {
+       "id": "1558127",
+       "date": "2026-12-30T01:00:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "17",
+        "generalClassCard": "Women's T20",
+        "name": "",
+        "eventType": ""
+       },
+       "name": "Northern Districts Women v Central Districts Women",
+       "competitors": [
+        {
+         "displayName": "Northern Districts Women",
+         "winner": false,
+         "score": "116 (17.4/20 ov, target 177)",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Central Districts Women",
+         "winner": true,
+         "score": "176/7",
+         "homeAway": "away"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "8654",
+     "name": "New Zealand Domestic Twenty20",
+     "events": [
+      {
+       "id": "1558095",
+       "date": "2026-12-30T02:45:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "6",
+        "generalClassCard": "Twenty20",
+        "name": "Twenty20 matches",
+        "eventType": "T20"
+       },
+       "name": "Canterbury v Auckland",
+       "competitors": [
+        {
+         "displayName": "Canterbury",
+         "winner": true,
+         "score": "189/4 (19/20 ov, target 189)",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Auckland",
+         "winner": false,
+         "score": "188/7",
+         "homeAway": "away"
+        }
+       ]
+      },
+      {
+       "id": "1558096",
+       "date": "2026-12-30T03:20:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "6",
+        "generalClassCard": "Twenty20",
+        "name": "Twenty20 matches",
+        "eventType": "T20"
+       },
+       "name": "Otago v Wellington",
+       "competitors": [
+        {
+         "displayName": "Otago",
+         "winner": false,
+         "score": "156/9",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Wellington",
+         "winner": true,
+         "score": "158/5 (18.1/20 ov, target 157)",
+         "homeAway": "away"
+        }
+       ]
+      },
+      {
+       "id": "1558097",
+       "date": "2026-12-30T04:45:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "6",
+        "generalClassCard": "Twenty20",
+        "name": "Twenty20 matches",
+        "eventType": "T20"
+       },
+       "name": "Northern Districts v Central Districts",
+       "competitors": [
+        {
+         "displayName": "Northern Districts",
+         "winner": false,
+         "score": "160 (16.1/20 ov, target 225)",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Central Districts",
+         "winner": true,
+         "score": "224/2",
+         "homeAway": "away"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "8044",
+     "name": "Big Bash League",
+     "events": [
+      {
+       "id": "1545514",
+       "date": "2026-12-30T08:15:00Z",
+       "status": "post",
+       "class": {
+        "internationalClassId": "0",
+        "generalClassId": "6",
+        "generalClassCard": "Twenty20",
+        "name": "Twenty20 matches",
+        "eventType": "T20"
+       },
+       "name": "Perth Scorchers v Sydney Thunder",
+       "competitors": [
+        {
+         "displayName": "Perth Scorchers",
+         "winner": false,
+         "score": "112 (16.4/20 ov, target 196)",
+         "homeAway": "home"
+        },
+        {
+         "displayName": "Sydney Thunder",
+         "winner": true,
+         "score": "195/7",
+         "homeAway": "away"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

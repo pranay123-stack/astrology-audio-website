@@ -67,3 +67,12 @@ export function repick(pick: AstroPick, favourite: Side | null): AstroPick {
   if (pick.status === "toss" || (pick.status === "pick" && pick.source === "pattern")) return pick;
   return favourite === null ? { status: "none" } : { status: "pick", team: otherSide(favourite), source: "odds" };
 }
+
+/** How a recorded prediction did: its team won, lost, or the match had no winner. */
+export type PredictionResult = "pass" | "fail" | "no_result";
+
+/** Pass when the astrologer's team won, fail when the other won, no_result without a winner. */
+export function resultOf(pickTeam: string, winner: string | null): PredictionResult {
+  if (!winner) return "no_result";
+  return winner === pickTeam ? "pass" : "fail";
+}

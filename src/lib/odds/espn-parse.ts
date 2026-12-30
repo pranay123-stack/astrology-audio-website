@@ -17,6 +17,8 @@ export interface EspnFixture extends Fixture {
   international: boolean;
   /** "pre", "in" or "post". */
   state: string;
+  /** The team ESPN marks as the winner once the match is over; null before, and for a tie or no result. */
+  winner?: string | null;
 }
 
 interface EspnClass {
@@ -30,7 +32,7 @@ interface HeaderJson {
     leagues?: {
       id: string;
       name: string;
-      events?: { id: string; date: string; status?: string; class?: EspnClass; competitors?: { displayName?: string }[] }[];
+      events?: { id: string; date: string; status?: string; class?: EspnClass; competitors?: { displayName?: string; winner?: boolean }[] }[];
     }[];
   }[];
 }
@@ -68,6 +70,7 @@ export function espnFixtures(json: unknown): EspnFixture[] {
         format: formatOf(e.class),
         international: intl !== undefined && intl !== "" ? intl !== "0" : isInternationalSeries(l.name),
         state: e.status ?? "",
+        winner: e.status === "post" ? ((e.competitors ?? []).find((c) => c.winner === true)?.displayName ?? null) : null,
       });
     }
   }

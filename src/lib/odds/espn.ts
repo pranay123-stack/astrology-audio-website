@@ -14,6 +14,8 @@ import {
   type Toss,
 } from "./espn-parse";
 
+import { storedHeader } from "./toss-store";
+
 export type { Match } from "./espn-parse";
 
 /**
@@ -61,7 +63,17 @@ export async function espnMatches(fromMs: number, toMs: number): Promise<Match[]
   let all: EspnFixture[];
   if (rec) all = rec.fixtures;
   else {
-    const lists = await Promise.all(espnDates(fromMs, toMs).map((d) => getJson(ESPN_HEADER_URL(d)).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))))));
+    // ESPN itself, or else the copy the database's poll saved (the web host cannot reach ESPN).
+    const lists = await Promise.all(
+      espnDates(fromMs, toMs).map((d) =>
+        getJson(ESPN_HEADER_URL(d)).catch(async (e: unknown) => {
+          const saved = await storedHeader(d);
+          // A copy older than 15 minutes would show stale states (live / ended).
+          if (saved && Date.now() - saved.fetchedAt < 15 * 60_000) return saved.body;
+          return e instanceof Error ? e : new Error(String(e));
+        }),
+      ),
+    );
     const ok = lists.filter((j) => !(j instanceof Error));
     if (!ok.length) throw lists.find((j) => j instanceof Error) ?? new Error("ESPN scoreboard unavailable");
     all = ok.flatMap((j) => espnFixtures(j));

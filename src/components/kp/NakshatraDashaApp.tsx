@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy } from "lucide-react";
-import { listMatches, readMatch, refreshOdds, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
+import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, MinusCircle, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy, XCircle } from "lucide-react";
+import { listMatches, matchResults, readMatch, refreshOdds, type PredictionRecord, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
 import { cardWindow, espnDates, espnFixtures, ESPN_HEADER_URL, ESPN_SUMMARY_URL, matchCard, playableMatches, withToss, type MatchCard } from "@/lib/odds/espn-parse";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
@@ -109,11 +109,21 @@ export function NakshatraDashaApp() {
   const [results, setResults] = useState<Record<string, { reading: MatchReading; admin: AdminDetail | null }>>({});
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  /** The prediction records (and pass / fail) of the listed matches, by ESPN event id. */
+  const [records, setRecords] = useState<Record<string, PredictionRecord>>({});
+  /** The finished match whose result is shown. */
+  const [resultKey, setResultKey] = useState<string | null>(null);
   const [access, setAccess] = useToolAccess("nak");
   const detailRef = useRef<HTMLDivElement>(null);
 
+  const loadRecords = useCallback(async (cards: MatchCard[]) => {
+    const recs = await matchResults(cards.map((m) => m.event)).catch(() => ({}));
+    setRecords(recs);
+  }, []);
+
   const load = useCallback(async (d: string) => {
     setLoading(true);
+    setResultKey(null);
     const range = dayRange(d);
     const res: ListResponse = await listMatches(range).catch(() => ({ ok: false, browser: true, error: "Today's matches could not be loaded. Please try again in a minute." }));
     if (!res.ok && res.browser) {
@@ -125,13 +135,15 @@ export function NakshatraDashaApp() {
         const withTosses = tosses ? matches.map((m) => withToss(m, tosses[m.event] ?? null)) : matches;
         setList({ ok: true, matches: withTosses, admin: !!res.admin, now: Date.now() });
         setLoading(false);
+        void loadRecords(withTosses);
         return;
       }
     }
     setViaBrowser(false);
     setList(res);
     setLoading(false);
-  }, []);
+    if (res.ok) void loadRecords(res.matches);
+  }, [loadRecords]);
 
   useEffect(() => {
     const today = localDay(Date.now());
@@ -165,6 +177,7 @@ export function NakshatraDashaApp() {
   const show = async (m: MatchCard) => {
     const key = keyOf(m);
     setError(null);
+    setResultKey(null);
     setSelected(key);
     if (results[key]) {
       requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -199,6 +212,13 @@ export function NakshatraDashaApp() {
     }
     setResults((prev) => ({ ...prev, [key]: { reading: res.reading, admin: res.admin } }));
     setOpen(new Set());
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  const seeResult = (m: MatchCard) => {
+    setError(null);
+    setSelected(null);
+    setResultKey(keyOf(m));
     requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
@@ -252,24 +272,22 @@ export function NakshatraDashaApp() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {isAdmin && (
-              <>
-                <button type="button" className="btn-ghost" onClick={() => shiftDay(-1)} aria-label={r.prevDay}><ChevronLeft className="h-4 w-4" aria-hidden /></button>
-                <input
-                  type="date"
-                  className="input w-auto"
-                  aria-label={r.pickDay}
-                  value={day}
-                  onChange={(e) => {
-                    if (!e.target.value) return;
-                    setDay(e.target.value);
-                    setSelected(null);
-                    void load(e.target.value);
-                  }}
-                />
-                <button type="button" className="btn-ghost" onClick={() => shiftDay(1)} aria-label={r.nextDay}><ChevronRight className="h-4 w-4" aria-hidden /></button>
-              </>
-            )}
+            <button type="button" className="btn-ghost" onClick={() => shiftDay(-1)} aria-label={r.prevDay}><ChevronLeft className="h-4 w-4" aria-hidden /></button>
+            <input
+              type="date"
+              className="input w-auto"
+              data-testid="nak-date"
+              aria-label={r.pickDay}
+              value={day}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                setDay(e.target.value);
+                setSelected(null);
+                void load(e.target.value);
+              }}
+            />
+            <button type="button" className="btn-ghost" onClick={() => shiftDay(1)} aria-label={r.nextDay}><ChevronRight className="h-4 w-4" aria-hidden /></button>
+
             <button type="button" className="btn-ghost" disabled={loading || !day} onClick={() => day && load(day)} data-testid="nak-refresh">
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden /> {r.refresh}
             </button>
@@ -304,6 +322,7 @@ export function NakshatraDashaApp() {
                       {r.phases[phase]}
                     </span>
                   </div>
+                  {win === "ended" && records[m.event]?.result && <ResultBadge result={records[m.event].result!} />}
                   <p className="text-lg leading-snug font-semibold" data-testid="nak-match-teams">
                     {m.home} <span className="text-sm font-normal text-muted">{r.vs}</span> {m.away}
                   </p>
@@ -315,8 +334,13 @@ export function NakshatraDashaApp() {
                     <span className="chip bg-white/10">{m.format === "T20" ? "T20" : r.oneDay}</span>
                     <span className="chip bg-white/10">{m.international ? r.international : r.league}</span>
                   </p>
-                  <div className="mt-auto">
-                    {canShow ? (
+                  <div className="mt-auto space-y-2">
+                    {win === "ended" && (
+                      <button type="button" className="btn-ghost w-full justify-center" onClick={() => seeResult(m)} data-testid="nak-see-result">
+                        {r.endedShort} · {r.seeResult}
+                      </button>
+                    )}
+                    {win === "ended" && !isAdmin ? null : canShow ? (
                       <button type="button" className="btn-gold w-full justify-center" disabled={busy !== null} onClick={() => show(m)} data-testid="nak-show">
                         {busy === key ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null} {n.show}
                       </button>
@@ -349,6 +373,10 @@ export function NakshatraDashaApp() {
       {error && <p role="alert" data-testid="nak-error" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm">{error}</p>}
 
       <div ref={detailRef} className="scroll-mt-24 space-y-8">
+        {resultKey && (() => {
+          const m = matches.find((x) => keyOf(x) === resultKey);
+          return m ? <RecordCard match={m} record={records[m.event] ?? null} when={when} /> : null;
+        })()}
         {current && <ResultCard reading={current.reading} when={when} />}
         {current?.admin && (
           <AdminDasha reading={current.reading} admin={current.admin} open={open} setOpen={setOpen} when={when} planet={planet} callLabel={callLabel} />
@@ -362,6 +390,79 @@ export function NakshatraDashaApp() {
         ))}
       </section>
     </div>
+  );
+}
+
+/** Pass (green tick), fail (red cross) or no result, for a finished match's recorded prediction. */
+function ResultBadge({ result, big = false }: { result: "pass" | "fail" | "no_result"; big?: boolean }) {
+  const { t } = useI18n();
+  const r = t.nakDasha.read;
+  const size = big ? "h-7 w-7" : "h-4 w-4";
+  if (result === "pass")
+    return (
+      <span className={`inline-flex items-center gap-1.5 font-semibold text-emerald-300 ${big ? "text-2xl" : "text-sm"}`} data-testid="nak-result-pass">
+        <CheckCircle2 className={size} aria-hidden /> {r.pass}
+      </span>
+    );
+  if (result === "fail")
+    return (
+      <span className={`inline-flex items-center gap-1.5 font-semibold text-red-400 ${big ? "text-2xl" : "text-sm"}`} data-testid="nak-result-fail">
+        <XCircle className={size} aria-hidden /> {r.fail}
+      </span>
+    );
+  return (
+    <span className={`inline-flex items-center gap-1.5 font-semibold text-muted ${big ? "text-2xl" : "text-sm"}`} data-testid="nak-result-none">
+      <MinusCircle className={size} aria-hidden /> {r.noResult}
+    </span>
+  );
+}
+
+/** A finished match: what was predicted when the prediction opened, who won, and pass or fail. */
+function RecordCard({ match, record, when }: { match: MatchCard; record: PredictionRecord | null; when: (ms: number) => string }) {
+  const { t } = useI18n();
+  const r = t.nakDasha.read;
+  const other = record ? (record.pickTeam === record.home ? record.away : record.home) : "";
+  const oddsOf = (team: string) => (record?.odds ? (team === record.home ? record.odds[0] : record.odds[1]).toFixed(2) : null);
+  const label = (team: string) => (!record?.favourite ? r.noOdds : team === record.favourite ? r.favouriteTitle : r.nonFavourite);
+  return (
+    <section className="card overflow-hidden" aria-labelledby="nak-record" data-testid="nak-record">
+      <div className="space-y-2 border-b border-line bg-gold/5 p-5 sm:p-6">
+        <p className="text-xs text-muted">{match.leagueName} · T20</p>
+        <h2 id="nak-record" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
+          <span>{match.home}</span>
+          <span className="text-sm font-normal text-muted">{r.vs}</span>
+          <span>{match.away}</span>
+        </h2>
+        <p className="text-sm">
+          <span className="text-muted">{t.nakDasha.matchTime}:</span> <span className="font-semibold tabular-nums text-gold-soft">{when(match.startMs)}</span>
+        </p>
+      </div>
+      {!record ? (
+        <p className="p-5 text-sm sm:p-6" data-testid="nak-no-record">{r.noRecord}</p>
+      ) : (
+        <>
+          <div className="grid gap-px bg-line sm:grid-cols-2">
+            {[record.pickTeam, other].map((team, i) => (
+              <div key={team} className={`space-y-2 p-5 sm:p-6 ${i === 0 ? "bg-gold/10" : "bg-navy"}`}>
+                <p className={`text-xs font-semibold tracking-wide uppercase ${i === 0 ? "text-gold-soft" : "text-muted"}`}>{label(team)}</p>
+                <p className={i === 0 ? "text-2xl font-semibold text-gold-soft" : "text-xl font-semibold"} data-testid={i === 0 ? "nak-record-pick" : undefined}>
+                  {team}
+                </p>
+                {oddsOf(team) && <p className="text-sm text-ink/85">{r.oddsAtPrediction}: <span className="font-semibold tabular-nums">{oddsOf(team)}</span></p>}
+                <p className={`text-3xl font-bold tabular-nums ${i === 0 ? "text-emerald-300" : "text-ink/85"}`}>{i === 0 ? PICK_WIN_PERCENT : OTHER_WIN_PERCENT}%</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-5 sm:p-6" data-testid="nak-record-outcome">
+            <p className="text-sm">
+              <span className="text-muted">{r.winnerIs}:</span> <span className="font-semibold">{record.result ? (record.winner ?? "—") : r.resultPending}</span>
+            </p>
+            {record.result && <ResultBadge result={record.result} big />}
+          </div>
+          <p className="border-t border-line px-5 py-3 text-xs text-muted">{r.predictedAt(when(record.predictedAt))}</p>
+        </>
+      )}
+    </section>
   );
 }
 

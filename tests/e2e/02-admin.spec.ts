@@ -864,7 +864,14 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   await expect(page.getByTestId("nak-intl-note")).toContainText("International T20");
   // Before the toss the box says when the prediction opens; a finished match has none.
   await expect(card("Perth Scorchers vs Sydney Thunder").getByTestId("nak-closed")).toContainText("Prediction opens at");
-  await expect(card("Northern Districts Women vs Central Districts Women").getByTestId("nak-closed")).toContainText("Match ended");
+  // A finished match offers its result instead; the e2e site keeps no records, so it says so.
+  await expect(card("Northern Districts Women vs Central Districts Women").getByTestId("nak-see-result")).toContainText("Match ended");
+  await expect(card("Northern Districts Women vs Central Districts Women").getByTestId("nak-show")).toHaveCount(0);
+  await card("Northern Districts Women vs Central Districts Women").getByTestId("nak-see-result").click();
+  await expect(page.getByTestId("nak-no-record")).toContainText("No prediction was recorded");
+  await expect(page.getByTestId("tool-tries-left")).toHaveText("Free tries left: 3 of 3");
+  // Any day can be picked from the calendar.
+  await expect(page.getByTestId("nak-date")).toBeVisible();
   // A live match: the visitor sees the teams and the market reading only.
   await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
   await expect(page.getByTestId("nak-result")).toBeVisible();

@@ -69,3 +69,19 @@ export async function favouriteLock(event: string, liveTeam: string | null): Pro
     return undefined;
   }
 }
+
+/**
+ * ESPN's scoreboard of one UTC day (YYYYMMDD) as the database's poll last saved it, and when.
+ * Kept for yesterday, today and tomorrow; null without a store or a saved copy.
+ */
+export async function storedHeader(day: string): Promise<{ body: unknown; fetchedAt: number } | null> {
+  if (getDataBackend() !== "supabase") return null;
+  try {
+    const { data, error } = await createServiceClient().from("espn_header").select("body, fetched_at").eq("day", day).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? { body: data.body, fetchedAt: Date.parse(data.fetched_at) } : null;
+  } catch (err) {
+    console.error("espn_header read failed", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
