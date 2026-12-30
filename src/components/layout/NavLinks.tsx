@@ -159,7 +159,7 @@ function DesktopNavWithPath({ menu }: { menu: MenuNode[] }) {
 }
 
 /**
- * Home, Matches, Learn, Research, Astro Pro, Contact: one line on any laptop. A group opens on hover,
+ * Home, Matches, Learn, Research, Match Prediction, Contact: one line on any laptop. A group opens on hover,
  * on keyboard focus, or with a tap (touch screens).
  */
 function DesktopNavInner({ pathname, menu }: { pathname: string; menu: MenuNode[] }) {

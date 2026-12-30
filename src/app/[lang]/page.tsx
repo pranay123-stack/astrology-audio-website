@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Home page, top to bottom: quotes, hero (with a scoreboard and the latest match reading), Astro Pro
+ * Home page, top to bottom: quotes, hero (with a scoreboard and the latest match reading), Match Prediction
  * (today's T20 matches and the prediction record), "Start here" tiles for every main section, cricket predictions, the latest
  * posts (one featured), the KP chart and the book, the daily mantra, testimonials and reels when there
  * are any, and the astrologer. Cricket comes first: it is what the site is known for.
@@ -144,7 +144,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Astro Pro: today's league T20 matches, their pass / fail and the recorded accuracy. */}
+      {/* Match Prediction: today's league T20 matches, their pass / fail and the recorded accuracy. */}
       <AstroProLive />
 
       <StartHere lang={lang} />

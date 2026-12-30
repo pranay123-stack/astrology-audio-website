@@ -21,7 +21,7 @@ const seriesMenu = (page: string): MenuNode[] =>
 
 /**
  * The site menu, as the astrologer laid it out: Home, Latest Matches, Astrology, Astro Cricket, Book, Horoscope
- * Research, Make Your KP Chart, Contact, Rules, Prediction Records, Testimonials, Future Research Topics, Krishna
+ * Research, KP Chart Match Prediction, Contact, Rules, Prediction Records, Testimonials, Future Research Topics, Krishna
  * Consciousness. Premium appears only while a premium post is published, so visitors never land
  * on an empty page; YouTube only when the channel link is set.
  */

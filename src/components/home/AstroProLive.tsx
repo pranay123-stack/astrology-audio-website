@@ -14,7 +14,7 @@ const SHOWN = 6;
 const PHASE_ORDER: Record<Phase, number> = { live: 0, soon: 1, ended: 2 };
 
 /**
- * Astro Pro on the home page: today's league T20 matches (the visitor's own day) with their state and,
+ * Match Prediction on the home page: today's league T20 matches (the visitor's own day) with their state and,
  * once over, whether the recorded prediction passed, plus the recorded accuracy this week and overall.
  * Never the prediction itself: that stays inside Nakshatra Dasha.
  */
