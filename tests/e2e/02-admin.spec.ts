@@ -639,6 +639,10 @@ test("Prediction Records by competition: BBL men's match audio added from its Ad
   await expect(page).toHaveURL(/\/admin\/episodes\/[0-9a-f-]{36}/);
 
   await gotoReady(page, "/prediction-records");
+  // The Nakshatra Dasha record leads the page; the e2e site keeps no prediction records, so it says none have settled.
+  await expect(page.getByTestId("nak-record-section")).toContainText("Live T20 prediction record");
+  await expect(page.getByTestId("nak-record-none")).toBeVisible();
+  await expect(page.getByTestId("nak-record-cta")).toHaveAttribute("href", "/nakshatra-dasha");
   const nav = page.getByRole("navigation", { name: "Competitions" }).filter({ visible: true });
   await expect(nav.getByRole("link")).toHaveText(["BBL", "IPL", "T20", "ODI"]);
   await expect(page.getByTestId("predictions-bbl-men").getByTestId("episode-card").filter({ hasText: "E2E BBL Prediction Audio" }).filter({ visible: true })).toBeVisible();
