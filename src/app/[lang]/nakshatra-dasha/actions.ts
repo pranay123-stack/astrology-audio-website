@@ -163,7 +163,8 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
   const c = recorded ? withToss(matchCard(m), tossRecord?.firstSeen ?? null) : matchCard(m);
   const now = Date.now();
   const win = cardWindow(c, now);
-  if (!isAdmin && win === "early") return { ok: false, closed: "early", opensAt: c.opensAt, error: "The prediction opens 10 minutes after the toss." };
+  // Before a recorded toss its time is not known yet: no time is given.
+  if (!isAdmin && win === "early") return { ok: false, closed: "early", ...(c.tossAt === null ? {} : { opensAt: c.opensAt }), error: "The prediction opens 10 minutes after the toss." };
   if (!isAdmin && win === "toss") return { ok: false, closed: "toss", error: "The toss has not been announced yet. Please check again in a few minutes." };
   // Over when ESPN says so (a T20 often finishes inside its 4 hours) or its time is up.
   if (!isAdmin && win === "ended") return { ok: false, closed: "ended", error: "This match has ended, so there is no prediction." };

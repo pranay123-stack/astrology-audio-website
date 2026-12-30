@@ -15,6 +15,8 @@ import { useI18n } from "@/lib/i18n/client";
 const LEVELS = 4;
 /** How often an open prediction asks for the live odds again (the server caches them as long). */
 const ODDS_REFRESH_MS = 5 * 60_000;
+/** A match this long past its start with no toss on ESPN: ESPN has no toss for it at all. */
+const NO_TOSS_AFTER_START_MS = 15 * 60_000;
 const HOUR_MS = 3_600_000;
 
 /** Grid of a period row: arrow, lords, times, length, match pattern (one column under 640px). */
@@ -191,7 +193,7 @@ export function NakshatraDashaApp() {
       if (res.locked) {
         setError(n.lockedShow);
         window.scrollTo({ top: 0, behavior: "smooth" });
-      } else if (res.closed) setError(res.closed === "early" && res.opensAt ? r.opensAt(clock(res.opensAt)) : res.closed === "toss" ? r.waitingTossLong : r.ended);
+      } else if (res.closed) setError(res.closed === "early" ? (res.opensAt ? r.opensAt(clock(res.opensAt)) : r.opensAfterToss) : res.closed === "toss" ? r.waitingTossLong : r.ended);
       else setError(res.error);
       return;
     }
@@ -319,7 +321,17 @@ export function NakshatraDashaApp() {
                       </button>
                     ) : (
                       <p className="rounded-xl border border-line px-3 py-2 text-center text-sm text-muted" data-testid="nak-closed">
-                        {win === "ended" ? r.endedShort : win === "toss" ? r.waitingToss : m.tossAt == null ? r.opensShort(clock(m.opensAt)) : r.opensExact(clock(m.opensAt))}
+                        {win === "ended"
+                          ? r.endedShort
+                          : win === "toss"
+                            ? now >= m.startMs + NO_TOSS_AFTER_START_MS
+                              ? r.noTossData
+                              : r.waitingToss
+                            : m.tossAt === null
+                              ? r.startsAt(clock(m.startMs))
+                              : m.tossAt === undefined
+                                ? r.opensShort(clock(m.opensAt))
+                                : r.opensExact(clock(m.opensAt))}
                       </p>
                     )}
                   </div>
