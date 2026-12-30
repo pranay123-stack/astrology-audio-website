@@ -536,12 +536,12 @@ export const en = {
         error: "The toss could not be fetched right now. Try again in a minute.",
       },
     },
-    howTitle: "How it is worked out",
+    howTitle: "Important",
     how: [
-      "Only league (non-international) matches are listed. The prediction opens 10 minutes after the toss and closes when the match ends.",
-      "Favourite and non-favourite come from the live betting odds: the team with the lower odds is the favourite.",
-      "The astrologer's Nakshatra Dasha pattern says whether the side batting first or second wins; the toss tells which team that is. That team gets a 65% chance to win, whether it is the favourite or the non-favourite, and the other team 35%.",
-      "When no pattern is given for the time of the match, the odds 10 minutes after the toss decide: the non-favourite then gets 65% and the favourite 35%. That team keeps its 65% for the whole match; later odds moves only update the favourite / non-favourite labels.",
+      "This prediction is based upon research of more than 2500 matches.",
+      "But still, don't assume that a prediction can't be wrong, because it can be manipulated by the 'Outer World'.",
+      "So always analyse the prediction kundli, then tally it with this research-based kundli to find the final outcome.",
+      "If both kundlis indicate the same team, then make the prediction.",
     ],
   },
 
