@@ -10,7 +10,7 @@ import { matchPattern, type BatCall } from "@/lib/kp/match-patterns";
 import { astroPick, matchVerdict, type AstroPick, type Side, type Verdict } from "@/lib/kp/match-verdict";
 import { espnMatch, espnMatches, espnToss, type Match } from "@/lib/odds/espn";
 import { battingFirst, cardWindow, FORMAT_HOURS, matchCard, parseToss, withToss, type MatchCard } from "@/lib/odds/espn-parse";
-import { recordedTosses, recordedTossesBetween } from "@/lib/odds/toss-store";
+import { favouriteLock, recordedTosses, recordedTossesBetween } from "@/lib/odds/toss-store";
 import { lookupMarket } from "@/lib/odds/the-odds-api";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -29,7 +29,7 @@ export interface MatchReading {
   format: "T20" | "ODI";
   /** ESPN's names: home, away. */
   teams: [string, string];
-  /** Side 1 or 2 (of `teams`) with the lower live match-winner odds; null without odds. */
+  /** Side 1 or 2 (of `teams`) with the lower live match-winner odds now; null without odds. */
   oddsFavourite: Side | null;
   pick: AstroPick;
 }
@@ -50,6 +50,8 @@ export interface AdminDetail {
   verdict: Verdict;
   /** The live match-winner odds. */
   market: Market;
+  /** The favourite locked when the prediction opened (it decides the 65% team without a pattern). */
+  lock: { team: string; at: number } | null;
 }
 
 export type ListResponse =
@@ -216,6 +218,9 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
       const cl = matchPattern(w.lord, p.lord);
       if (cl) calls[`${w.lord}-${p.lord}`] = cl;
     }
+  // Without a pattern, the 65% team is the one that was not the favourite when the prediction
+  // opened: that favourite is locked once and kept for the whole match.
+  const locked = await lockedFavourite(m.event, [m.home, m.away], favourite, cardWindow(c, Date.now()) === "open");
   const reading: MatchReading = {
     at: m.startMs,
     hours: m.hours,
@@ -223,7 +228,7 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
     format: m.format,
     teams: [m.home, m.away],
     oddsFavourite: favourite,
-    pick: astroPick({ call, batFirst, favourite }),
+    pick: astroPick({ call, batFirst, favourite: locked.side }),
   };
   if (!isAdmin) return { ok: true, reading, admin: null, access: gate.access };
   const admin: AdminDetail = {
@@ -232,15 +237,35 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
     call,
     batFirst,
     toss: toss.status === "found" ? { status: "found", text: toss.toss ? `${toss.toss.winner}, elected to ${toss.toss.choice} first` : null } : { status: "error" },
-    verdict: matchVerdict({ call, batFirst, favourite, international: false }),
+    verdict: matchVerdict({ call, batFirst, favourite: locked.side, international: false }),
     market,
+    lock: locked.lock,
   };
   return { ok: true, reading, admin, access: gate.access };
 }
 
-const OddsPick = z.object({ home: z.string().min(1).max(120), away: z.string().min(1).max(120), startMs: z.number().int() });
+/**
+ * The favourite that decides the 65% team: the one locked when the prediction opened. `open`: the
+ * prediction is open now, so a match without a lock gets the current favourite locked. Without a
+ * store (local data mode) the live favourite is used as it is.
+ */
+async function lockedFavourite(
+  event: string,
+  teams: [string, string],
+  live: Side | null,
+  open: boolean,
+): Promise<{ side: Side | null; lock: { team: string; at: number } | null }> {
+  const lock = await favouriteLock(event, open && live !== null ? teams[live - 1] : null);
+  if (lock === undefined) return { side: live, lock: null };
+  if (!lock) return { side: null, lock: null };
+  const side: Side | null = lock.team === teams[0] ? 1 : lock.team === teams[1] ? 2 : null;
+  return { side, lock };
+}
 
-export type OddsResponse = { ok: true; oddsFavourite: Side | null; market: Market | null } | { ok: false };
+const OddsPick = z.object({ event: Id, home: z.string().min(1).max(120), away: z.string().min(1).max(120), startMs: z.number().int() });
+
+/** `lockedFavourite`: the favourite locked when the prediction opened (null: none yet). */
+export type OddsResponse = { ok: true; oddsFavourite: Side | null; lockedFavourite: Side | null; market: Market | null } | { ok: false };
 
 /**
  * The live odds favourite again, for a prediction already open on the page. Spends no free try:
@@ -250,7 +275,7 @@ export type OddsResponse = { ok: true; oddsFavourite: Side | null; market: Marke
 export async function refreshOdds(input: z.input<typeof OddsPick>): Promise<OddsResponse> {
   const parsed = OddsPick.safeParse(input);
   if (!parsed.success) return { ok: false };
-  const { home, away, startMs } = parsed.data;
+  const { event, home, away, startMs } = parsed.data;
   const now = Date.now();
   // Only around a match that has started or is about to (an 8-hour one-day match plus delays).
   if (startMs > now + HOUR_MS || startMs < now - 12 * HOUR_MS) return { ok: false };
@@ -262,6 +287,10 @@ export async function refreshOdds(input: z.input<typeof OddsPick>): Promise<Odds
       : { status: lookup.status };
   const oddsFavourite: Side | null =
     market.status === "found" && market.prices && market.prices[0] !== market.prices[1] ? (market.prices[0] < market.prices[1] ? 1 : 2) : null;
+  // Open once the recorded toss is 10 minutes old, or once the match has started.
+  const toss = (await recordedTosses([event]))?.get(event);
+  const open = now >= startMs || (toss !== undefined && now >= Math.min(toss.firstSeen, startMs) + 10 * 60_000);
+  const locked = await lockedFavourite(event, [home, away], oddsFavourite, open);
   const isAdmin = !!(await getAdmin());
-  return { ok: true, oddsFavourite, market: isAdmin ? market : null };
+  return { ok: true, oddsFavourite, lockedFavourite: locked.side, market: isAdmin ? market : null };
 }

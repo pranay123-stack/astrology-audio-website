@@ -183,7 +183,7 @@ describe("astroPick: the astrologer's team gets 65%, the other 35%; odds only la
   });
 });
 
-describe("repick: the live odds move only the picks that came from the odds", () => {
+describe("repick: with the favourite locked when the prediction opened", () => {
   it("a pattern pick stays when the favourite changes", () => {
     const p = { status: "pick", team: 2, source: "pattern" } as const;
     expect(repick(p, 2)).toBe(p);

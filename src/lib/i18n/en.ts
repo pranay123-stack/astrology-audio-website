@@ -487,6 +487,8 @@ export const en = {
       opensExact: (time: string) => `Prediction opens at ${time}`,
       waitingToss: "Waiting for the toss",
       noteLabel: "Note",
+      lockLine: (team: string, at: string) => `Favourite locked at ${at}: ${team}. Without a pattern, the other team keeps 65% for the whole match.`,
+      lockNone: "No favourite locked yet (it is locked from the odds when the prediction opens).",
       intlSoon: "Very soon International T20 matches data will be updated.",
       startsAt: (time: string) => `Match starts at ${time} · prediction opens 10 min after the toss`,
       noTossData: "Toss not available for this match",
@@ -517,7 +519,7 @@ export const en = {
       "Only league (non-international) matches are listed. The prediction opens 10 minutes after the toss and closes when the match ends.",
       "Favourite and non-favourite come from the live betting odds: the team with the lower odds is the favourite.",
       "The astrologer's Nakshatra Dasha pattern says whether the side batting first or second wins; the toss tells which team that is. That team gets a 65% chance to win, whether it is the favourite or the non-favourite, and the other team 35%.",
-      "When no pattern is given for the time of the match, the non-favourite gets 65% and the favourite 35%.",
+      "When no pattern is given for the time of the match, the odds 10 minutes after the toss decide: the non-favourite then gets 65% and the favourite 35%. That team keeps its 65% for the whole match; later odds moves only update the favourite / non-favourite labels.",
     ],
   },
 

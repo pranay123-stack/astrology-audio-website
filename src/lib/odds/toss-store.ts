@@ -44,3 +44,28 @@ export async function recordedTossesBetween(fromMs: number, toMs: number): Promi
     return null;
   }
 }
+
+/**
+ * The favourite locked for this match when its prediction opened. With `liveTeam` (the current odds
+ * favourite) and no lock yet, that team is locked now; the first lock always wins. `undefined` when
+ * there is no store to go by (local data mode or a read error): callers then follow the live odds.
+ */
+export async function favouriteLock(event: string, liveTeam: string | null): Promise<{ team: string; at: number } | null | undefined> {
+  if (getDataBackend() !== "supabase") return undefined;
+  try {
+    const db = createServiceClient();
+    const read = async () => {
+      const { data, error } = await db.from("match_lock").select("favourite, locked_at").eq("event", event).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? { team: String(data.favourite), at: Date.parse(data.locked_at) } : null;
+    };
+    const lock = await read();
+    if (lock || !liveTeam) return lock;
+    const { error } = await db.from("match_lock").upsert({ event, favourite: liveTeam }, { onConflict: "event", ignoreDuplicates: true });
+    if (error) throw new Error(error.message);
+    return await read();
+  } catch (err) {
+    console.error("match_lock failed", err instanceof Error ? err.message : err);
+    return undefined;
+  }
+}

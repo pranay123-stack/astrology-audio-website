@@ -217,22 +217,23 @@ export function NakshatraDashaApp() {
   const liveKey = current && now < current.reading.at + current.reading.hours * HOUR_MS ? selected : null;
   const liveTeams = current?.reading.teams;
   const liveAt = current?.reading.at;
+  const liveEvent = liveKey ? liveKey.split(":").pop() ?? "" : "";
   useEffect(() => {
     if (!liveKey || !liveTeams || liveAt === undefined) return;
     const tick = async () => {
-      const res = await refreshOdds({ home: liveTeams[0], away: liveTeams[1], startMs: liveAt }).catch(() => null);
+      const res = await refreshOdds({ event: liveEvent, home: liveTeams[0], away: liveTeams[1], startMs: liveAt }).catch(() => null);
       if (!res?.ok) return;
       setResults((prev) => {
         const cur = prev[liveKey];
         if (!cur) return prev;
-        const reading = { ...cur.reading, oddsFavourite: res.oddsFavourite, pick: repick(cur.reading.pick, res.oddsFavourite) };
+        const reading = { ...cur.reading, oddsFavourite: res.oddsFavourite, pick: repick(cur.reading.pick, res.lockedFavourite) };
         const admin = cur.admin && res.market ? { ...cur.admin, market: res.market } : cur.admin;
         return { ...prev, [liveKey]: { reading, admin } };
       });
     };
     const id = window.setInterval(tick, ODDS_REFRESH_MS);
     return () => window.clearInterval(id);
-  }, [liveKey, liveTeams, liveAt]);
+  }, [liveKey, liveTeams, liveAt, liveEvent]);
 
   return (
     <div className="space-y-8">
@@ -539,6 +540,9 @@ function AdminDasha({
           : admin.market.status === "found"
             ? n.read.marketNoPrices
             : n.read.market[admin.market.status]}
+      </p>
+      <p className="text-sm text-ink/85" data-testid="nak-lock-line">
+        {admin.lock ? n.read.lockLine(admin.lock.team, when(admin.lock.at)) : n.read.lockNone}
       </p>
       <p className="text-sm text-ink/85" data-testid="nak-agreement">
         {(() => {

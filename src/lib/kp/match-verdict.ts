@@ -59,8 +59,9 @@ export function astroPick(input: { call: BatCall | null; batFirst: Side | null; 
 }
 
 /**
- * The pick after the odds change: a pattern pick (or a wait for the toss) stays as it is; a pick
- * from the odds follows the new favourite, and with no odds there is none.
+ * The pick given the favourite locked when the prediction opened: a pattern pick (or a wait for the
+ * toss) stays as it is; without a pattern the team that was not the locked favourite gets 65%.
+ * The lock never changes, so later odds moves change only the favourite label, not this pick.
  */
 export function repick(pick: AstroPick, favourite: Side | null): AstroPick {
   if (pick.status === "toss" || (pick.status === "pick" && pick.source === "pattern")) return pick;
