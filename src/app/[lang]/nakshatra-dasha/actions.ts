@@ -90,8 +90,8 @@ export async function listMatches(range: { from: number; to: number }): Promise<
   const { from, to } = parsed.data;
   if (!admin && (from > now + 36 * HOUR_MS || to < now - 36 * HOUR_MS)) return { ok: false, error: "Only today's matches are shown." };
   try {
-    // League matches only: the favourite rule is for them.
-    const cards = (await espnMatches(from, to)).filter((m) => !m.international).map(matchCard);
+    // League T20 matches only (one-day and international matches are not predicted).
+    const cards = (await espnMatches(from, to)).filter((m) => !m.international && m.format === "T20").map(matchCard);
     const tosses = await recordedTosses(cards.map((c) => c.event));
     const matches = tosses ? cards.map((c) => withToss(c, tosses.get(c.event)?.firstSeen ?? null)) : cards;
     return { ok: true, matches, admin, now };
@@ -154,7 +154,7 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
     fromBrowser = !!m;
   }
   if (!m) return { ok: false, error: "This match could not be found. Please reload the list." };
-  if (m.international) return { ok: false, error: "Predictions are given for league matches only." };
+  if (m.international || m.format !== "T20") return { ok: false, error: "Predictions are given for league T20 matches only." };
 
   const isAdmin = !!(await getAdmin());
   // The toss as the database recorded it from ESPN (with the time it was first seen).

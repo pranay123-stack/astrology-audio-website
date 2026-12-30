@@ -73,7 +73,7 @@ async function browserList(range: { from: number; to: number }): Promise<MatchCa
   const lists = await Promise.all(espnDates(range.from, range.to).map((d) => getEspn(ESPN_HEADER_URL(d)).catch(() => null)));
   if (lists.every((j) => j === null)) throw new Error("ESPN unavailable");
   return playableMatches(lists.flatMap((j) => (j ? espnFixtures(j) : [])), range.from, range.to, Date.now())
-    .filter((m) => !m.international)
+    .filter((m) => !m.international && m.format === "T20")
     .map(matchCard);
 }
 
@@ -340,6 +340,9 @@ export function NakshatraDashaApp() {
             })}
           </ul>
         )}
+        <p className="rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-gold-soft" data-testid="nak-intl-note">
+          <span className="font-semibold">{r.noteLabel}:</span> {r.intlSoon}
+        </p>
       </section>
 
       {error && <p role="alert" data-testid="nak-error" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm">{error}</p>}

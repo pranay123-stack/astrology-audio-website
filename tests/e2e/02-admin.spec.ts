@@ -858,6 +858,10 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   await expect(card("Australia vs New Zealand")).toHaveCount(0);
   await expect(card("Indonesia Women vs Philippines Women")).toHaveCount(0);
   await expect(card("South Africa Women vs India Women")).toHaveCount(0);
+  // T20 only: one-day matches are not listed either, and a note says international T20 is coming.
+  await expect(card("Ghani vs Markhor IT Solutions")).toHaveCount(0);
+  await expect(card("Falcon Risers Hyderabad vs Tiigers Of Kolkata")).toHaveCount(0);
+  await expect(page.getByTestId("nak-intl-note")).toContainText("International T20");
   // Before the toss the box says when the prediction opens; a finished match has none.
   await expect(card("Perth Scorchers vs Sydney Thunder").getByTestId("nak-closed")).toContainText("Prediction opens at");
   await expect(card("Northern Districts Women vs Central Districts Women").getByTestId("nak-closed")).toContainText("Match ended");
@@ -893,7 +897,9 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   // No tries left: the tool asks for the member sign-in and refuses on the server.
   const locked = page.getByTestId("tool-locked");
   await expect(locked).toContainText("Your free tries are used up");
-  await card("Ghani vs Markhor IT Solutions").getByTestId("nak-show").click();
+  // A fresh page has no saved results, so opening a match again asks the server, which refuses.
+  await page.reload();
+  await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
   await expect(page.getByTestId("nak-error")).toContainText("free tries are used up");
   // Member sign-in needs Supabase; the e2e site runs in local mode, so it says so.
   await locked.getByLabel("Email").fill("member@example.com");
