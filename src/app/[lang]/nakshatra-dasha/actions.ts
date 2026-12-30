@@ -31,6 +31,8 @@ export interface MatchReading {
   teams: [string, string];
   /** Side 1 or 2 (of `teams`) with the lower live match-winner odds now; null without odds. */
   oddsFavourite: Side | null;
+  /** The live median match-winner odds of `teams` (decimal); null without odds. */
+  odds: [number, number] | null;
   pick: AstroPick;
 }
 
@@ -228,6 +230,7 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
     format: m.format,
     teams: [m.home, m.away],
     oddsFavourite: favourite,
+    odds: market.status === "found" ? market.prices : null,
     pick: astroPick({ call, batFirst, favourite: locked.side }),
   };
   if (!isAdmin) return { ok: true, reading, admin: null, access: gate.access };
@@ -265,7 +268,9 @@ async function lockedFavourite(
 const OddsPick = z.object({ event: Id, home: z.string().min(1).max(120), away: z.string().min(1).max(120), startMs: z.number().int() });
 
 /** `lockedFavourite`: the favourite locked when the prediction opened (null: none yet). */
-export type OddsResponse = { ok: true; oddsFavourite: Side | null; lockedFavourite: Side | null; market: Market | null } | { ok: false };
+export type OddsResponse =
+  | { ok: true; oddsFavourite: Side | null; odds: [number, number] | null; lockedFavourite: Side | null; market: Market | null }
+  | { ok: false };
 
 /**
  * The live odds favourite again, for a prediction already open on the page. Spends no free try:
@@ -292,5 +297,5 @@ export async function refreshOdds(input: z.input<typeof OddsPick>): Promise<Odds
   const open = now >= startMs || (toss !== undefined && now >= Math.min(toss.firstSeen, startMs) + 10 * 60_000);
   const locked = await lockedFavourite(event, [home, away], oddsFavourite, open);
   const isAdmin = !!(await getAdmin());
-  return { ok: true, oddsFavourite, lockedFavourite: locked.side, market: isAdmin ? market : null };
+  return { ok: true, oddsFavourite, odds: market.status === "found" ? market.prices : null, lockedFavourite: locked.side, market: isAdmin ? market : null };
 }

@@ -226,7 +226,7 @@ export function NakshatraDashaApp() {
       setResults((prev) => {
         const cur = prev[liveKey];
         if (!cur) return prev;
-        const reading = { ...cur.reading, oddsFavourite: res.oddsFavourite, pick: repick(cur.reading.pick, res.lockedFavourite) };
+        const reading = { ...cur.reading, oddsFavourite: res.oddsFavourite, odds: res.odds, pick: repick(cur.reading.pick, res.lockedFavourite) };
         const admin = cur.admin && res.market ? { ...cur.admin, market: res.market } : cur.admin;
         return { ...prev, [liveKey]: { reading, admin } };
       });
@@ -379,6 +379,11 @@ function ResultCard({ reading, when }: { reading: MatchReading; when: (ms: numbe
         {main ? <Trophy className="h-4 w-4" aria-hidden /> : <TrendingDown className="h-4 w-4" aria-hidden />} {label(s)}
       </p>
       <p className={main ? "text-3xl font-semibold text-gold-soft sm:text-4xl" : "text-2xl font-semibold"} data-testid={main ? "nak-pick-team" : "nak-other-team"}>{team(s)}</p>
+      {reading.odds && (
+        <p className="text-sm text-ink/85" data-testid={main ? "nak-pick-odds" : "nak-other-odds"}>
+          {r.odds}: <span className="font-semibold tabular-nums">{reading.odds[s - 1].toFixed(2)}</span>
+        </p>
+      )}
       <p className="flex items-baseline gap-2">
         <span className={main ? "text-4xl font-bold tabular-nums text-emerald-300" : "text-3xl font-bold tabular-nums text-ink/85"} data-testid={main ? "nak-pick-percent" : "nak-other-percent"}>
           {main ? PICK_WIN_PERCENT : OTHER_WIN_PERCENT}%

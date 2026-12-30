@@ -464,6 +464,7 @@ export const en = {
       winChance: "chance to win",
       favouriteTitle: "Favourite",
       noOdds: "Odds not available",
+      odds: "Live odds",
       oddsFavouriteIs: "Favourite as per live odds",
       waitToss: "The toss for this match is not available yet, so the astrologer's team cannot be named. Please check again in a few minutes.",
       noPick: "There is no prediction for this match yet.",
