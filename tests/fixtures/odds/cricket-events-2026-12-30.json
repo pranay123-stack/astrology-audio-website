@@ -1,0 +1,58 @@
+[
+ {
+  "id": "edcd0b0d1afcd79c39590a99917aa387",
+  "sport_key": "cricket_big_bash",
+  "sport_title": "Big Bash",
+  "commence_time": "2026-12-30T08:15:00Z",
+  "home_team": "Perth Scorchers",
+  "away_team": "Sydney Thunder"
+ },
+ {
+  "id": "9c80d295f50899ae5097d4eb42ffc94d",
+  "sport_key": "cricket_big_bash",
+  "sport_title": "Big Bash",
+  "commence_time": "2026-12-31T08:15:00Z",
+  "home_team": "Adelaide Strikers",
+  "away_team": "Melbourne Stars"
+ },
+ {
+  "id": "8386eafcfc62cb6e60386959f46f5e3d",
+  "sport_key": "cricket_big_bash",
+  "sport_title": "Big Bash",
+  "commence_time": "2027-01-01T05:00:00Z",
+  "home_team": "Melbourne Renegades",
+  "away_team": "Sydney Sixers"
+ },
+ {
+  "id": "9dfb5b69ecad99c290f8333f483273f7",
+  "sport_key": "cricket_big_bash",
+  "sport_title": "Big Bash",
+  "commence_time": "2027-01-01T08:15:00Z",
+  "home_team": "Brisbane Heat",
+  "away_team": "Hobart Hurricanes"
+ },
+ {
+  "id": "b378152d7f6026fced98b49692351227",
+  "sport_key": "cricket_odi",
+  "sport_title": "One Day Internationals",
+  "commence_time": "2027-01-03T08:30:00Z",
+  "home_team": "India",
+  "away_team": "Zimbabwe"
+ },
+ {
+  "id": "d7e1ef1cee5e3ac921a0bde1c1f87d13",
+  "sport_key": "cricket_test_match",
+  "sport_title": "Test Matches",
+  "commence_time": "2026-12-29T23:01:00Z",
+  "home_team": "Australia",
+  "away_team": "New Zealand"
+ },
+ {
+  "id": "cfc183a5b0632ed575ddcc41a04da2bb",
+  "sport_key": "cricket_test_match",
+  "sport_title": "Test Matches",
+  "commence_time": "2027-01-03T08:30:00Z",
+  "home_team": "South Africa",
+  "away_team": "England"
+ }
+]

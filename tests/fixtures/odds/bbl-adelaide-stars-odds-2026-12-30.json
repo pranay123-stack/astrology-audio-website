@@ -1,0 +1,284 @@
+{
+ "id": "9c80d295f50899ae5097d4eb42ffc94d",
+ "sport_key": "cricket_big_bash",
+ "sport_title": "Big Bash",
+ "commence_time": "2026-12-31T08:15:00Z",
+ "home_team": "Adelaide Strikers",
+ "away_team": "Melbourne Stars",
+ "bookmakers": [
+  {
+   "key": "sportsbet",
+   "title": "SportsBet",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:27Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.03
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.78
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "betright",
+   "title": "Bet Right",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:55Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.02
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "williamhill",
+   "title": "William Hill",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:23Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.0
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "pointsbetau",
+   "title": "PointsBet (AU)",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:35Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.0
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "smarkets",
+   "title": "Smarkets",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:48Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.04
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.75
+      }
+     ]
+    },
+    {
+     "key": "h2h_lay",
+     "last_update": "2026-12-30T04:51:48Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.34
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.96
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "betr_au",
+   "title": "Betr",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:54Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.0
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.78
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "virginbet",
+   "title": "Virgin Bet",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:07Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.05
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.75
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "livescorebet",
+   "title": "LiveScore Bet",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:47Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.05
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.75
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "tab",
+   "title": "TAB",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:42Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.05
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.75
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "playup",
+   "title": "PlayUp",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:48Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.0
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "paddypower",
+   "title": "Paddy Power",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:47Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.1
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.73
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "ladbrokes_au",
+   "title": "Ladbrokes",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:29Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.05
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.77
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "neds",
+   "title": "Neds",
+   "markets": [
+    {
+     "key": "h2h",
+     "last_update": "2026-12-30T04:51:36Z",
+     "outcomes": [
+      {
+       "name": "Adelaide Strikers",
+       "price": 2.05
+      },
+      {
+       "name": "Melbourne Stars",
+       "price": 1.77
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
