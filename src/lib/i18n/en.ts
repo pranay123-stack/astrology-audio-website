@@ -465,7 +465,7 @@ export const en = {
       favouriteTitle: "Favourite",
       noOdds: "Odds not available",
       oddsFavouriteIs: "Favourite as per live odds",
-      waitToss: "The prediction needs the toss. Please check again in a few minutes.",
+      waitToss: "The toss for this match is not available yet, so the astrologer's team cannot be named. Please check again in a few minutes.",
       noPick: "There is no prediction for this match yet.",
       oddsLine: (fav: string, favOdds: string, other: string, otherOdds: string, books: number) => `Market odds: ${fav} ${favOdds} (favourite) · ${other} ${otherOdds} · median of ${books} bookmakers.`,
       marketNoPrices: "No match-winner odds are quoted for this match yet. Try again in a few minutes.",

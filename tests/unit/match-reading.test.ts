@@ -223,6 +223,12 @@ describe("the recorded toss decides when the prediction opens", () => {
     expect(cardWindow(none, at("2026-12-30T08:30:00Z"))).toBe("toss");
   });
 
+  it("a match ESPN shows as live opens at once, even with no toss on record", () => {
+    const ghani = withToss(matchCard(list.find((m) => m.home === "Ghani")!), null);
+    expect(ghani.state).toBe("in");
+    expect(cardWindow(ghani, at("2026-12-30T05:29:19Z"))).toBe("open");
+  });
+
   it("with no records at all (local mode) the usual estimate applies, and the end closes it", () => {
     expect(cardWindow(perth, at("2026-12-30T07:55:00Z"))).toBe("open");
     expect(cardWindow(perth, at("2026-12-30T12:15:00Z"))).toBe("ended");

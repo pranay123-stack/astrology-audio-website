@@ -461,7 +461,7 @@ export const hi: Dict = {
       favouriteTitle: "फेवरेट",
       noOdds: "भाव उपलब्ध नहीं",
       oddsFavouriteIs: "लाइव भाव के अनुसार फेवरेट",
-      waitToss: "भविष्यवाणी के लिए टॉस ज़रूरी है। कुछ मिनट बाद फिर देखें।",
+      waitToss: "इस मैच का टॉस अभी उपलब्ध नहीं है, इसलिए ज्योतिषी की टीम नहीं बताई जा सकती। कुछ मिनट बाद फिर देखें।",
       noPick: "इस मैच के लिए अभी कोई भविष्यवाणी नहीं है।",
       oddsLine: (fav: string, favOdds: string, other: string, otherOdds: string, books: number) => `बाज़ार के भाव: ${fav} ${favOdds} (फेवरेट) · ${other} ${otherOdds} · ${books} बुकमेकर्स का मीडियन।`,
       marketNoPrices: "इस मैच के जीत के भाव अभी नहीं आए हैं। कुछ मिनट बाद फिर देखें।",

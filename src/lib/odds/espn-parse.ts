@@ -176,6 +176,8 @@ export type CardWindow = "early" | "toss" | "open" | "ended";
 
 export function cardWindow(c: MatchCard, now: number): CardWindow {
   if (c.state === "post" || now >= c.endsAt) return "ended";
+  // A match ESPN shows as live is open straight away, toss recorded or not.
+  if (c.state === "in") return "open";
   if (now < c.opensAt) return "early";
   return c.tossAt === null ? "toss" : "open";
 }
