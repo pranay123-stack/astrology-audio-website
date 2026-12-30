@@ -25,11 +25,15 @@ test("the grouped menu fits one line from laptop width up, without pushing the p
 
 test("home page shows the main sections and the sample-content notice", async ({ page }) => {
   await gotoReady(page, "/");
-  // Cricket leads: the hero's card is the newest match reading, then a ticker of match readings,
-  // "Start here" tiles for a first visit, the match readings, and the rest of the site below.
+  // Cricket leads: the hero's card is the newest match reading, then Astro Pro (today's league T20
+  // matches from Nakshatra Dasha), "Start here" tiles for a first visit, the match readings, and the rest of the site below.
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Cricket Predictions & Life Astrology");
   await expect(page.getByTestId("hero-latest").filter({ visible: true })).toContainText("Latest match reading");
-  await expect(page.getByTestId("match-ticker")).toBeVisible();
+  const pro = page.getByTestId("home-astro-pro");
+  await expect(pro).toContainText("Today's T20 predictions");
+  await expect(pro.getByTestId("home-astro-matches").or(pro.getByTestId("home-astro-none"))).toBeVisible();
+  await expect(page.getByTestId("home-astro-cta")).toHaveAttribute("href", "/nakshatra-dasha");
+  await expect(page.getByTestId("start-nakshatraDasha")).toHaveAttribute("href", "/nakshatra-dasha");
   const order = await page.evaluate(() =>
     ["start-heading", "cricket-heading", "featured-heading", "kp-promo-heading", "mantra-heading", "about-heading"].map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? -1),
   );

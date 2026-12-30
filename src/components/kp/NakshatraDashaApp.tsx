@@ -3,7 +3,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, MinusCircle, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy, XCircle } from "lucide-react";
 import { listMatches, matchResults, predictionAccuracy, readMatch, refreshOdds, type Accuracy, type PredictionRecord, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
-import { cardWindow, espnDates, espnFixtures, ESPN_HEADER_URL, ESPN_SUMMARY_URL, matchCard, playableMatches, withToss, type MatchCard } from "@/lib/odds/espn-parse";
+import { cardWindow, ESPN_SUMMARY_URL, withToss, type MatchCard } from "@/lib/odds/espn-parse";
+import { browserList, dayRange, getEspn, keyOf, localDay, phaseOf, type Phase } from "./match-list";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
@@ -46,50 +47,10 @@ function duringMatch(periods: DashaPeriod[], from: number, to: number): DashaPer
     .map((p) => ({ ...p, start: Math.max(p.start, from), end: Math.min(p.end, to), children: p.children ? duringMatch(p.children, from, to) : undefined }));
 }
 
-/** "2026-12-30" for a moment in the visitor's own time zone. */
-function localDay(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** The start and end of a local day ("2026-12-30"), in UTC milliseconds. */
-function dayRange(day: string): { from: number; to: number } {
-  const [y, m, d] = day.split("-").map(Number);
-  return { from: new Date(y, m - 1, d).getTime(), to: new Date(y, m - 1, d + 1).getTime() };
-}
-
-const keyOf = (m: Pick<MatchCard, "league" | "event">) => `${m.league}:${m.event}`;
-
-async function getEspn(url: string): Promise<unknown> {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-}
-
-/**
- * The day's matches read by the browser straight from ESPN, for when the server cannot reach it
- * (ESPN answers browsers from anywhere). The prediction itself is still worked out on the server.
- */
-async function browserList(range: { from: number; to: number }): Promise<MatchCard[]> {
-  const lists = await Promise.all(espnDates(range.from, range.to).map((d) => getEspn(ESPN_HEADER_URL(d)).catch(() => null)));
-  if (lists.every((j) => j === null)) throw new Error("ESPN unavailable");
-  return playableMatches(lists.flatMap((j) => (j ? espnFixtures(j) : [])), range.from, range.to, Date.now())
-    .filter((m) => !m.international && m.format === "T20")
-    .map(matchCard);
-}
-
 /** ESPN's toss note for a match, read by the browser (null before the toss). */
 async function browserTossNote(m: MatchCard): Promise<string | null> {
   const json = (await getEspn(ESPN_SUMMARY_URL(m.league, m.event)).catch(() => null)) as { notes?: { type?: string; text?: string }[] } | null;
   return json?.notes?.find((x) => x.type === "toss")?.text ?? null;
-}
-
-type Phase = "live" | "soon" | "ended";
-/** Live: from the toss to the end; soon: before the toss; ended: over. */
-function phaseOf(m: MatchCard, now: number): Phase {
-  if (m.state === "post" || now >= m.endsAt) return "ended";
-  if (m.state === "in" || now >= m.startMs - 30 * 60_000) return "live";
-  return "soon";
 }
 
 export function NakshatraDashaApp() {

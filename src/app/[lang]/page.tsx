@@ -6,7 +6,7 @@ import { EpisodeCard } from "@/components/episodes/EpisodeCard";
 import { MatchCard } from "@/components/episodes/MatchCard";
 import { MediaAction } from "@/components/episodes/MediaAction";
 import { HeroMatchStage } from "@/components/home/HeroMatchStage";
-import { MatchTicker } from "@/components/home/MatchTicker";
+import { AstroProLive } from "@/components/home/AstroProLive";
 import { StartHere } from "@/components/home/StartHere";
 import { TestimonialCard } from "@/components/home/TestimonialCard";
 import { ReelsStrip } from "@/components/episodes/ReelsStrip";
@@ -30,8 +30,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Home page, top to bottom: quotes, hero (with a scoreboard and the latest match reading), a ticker of
- * recent match readings, "Start here" tiles for every main section, cricket predictions, the latest
+ * Home page, top to bottom: quotes, hero (with a scoreboard and the latest match reading), Astro Pro
+ * (today's T20 matches and the prediction record), "Start here" tiles for every main section, cricket predictions, the latest
  * posts (one featured), the KP chart and the book, the daily mantra, testimonials and reels when there
  * are any, and the astrologer. Cricket comes first: it is what the site is known for.
  */
@@ -144,7 +144,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <MatchTicker episodes={recentCricket.items} lang={lang} />
+      {/* Astro Pro: today's league T20 matches, their pass / fail and the recorded accuracy. */}
+      <AstroProLive />
 
       <StartHere lang={lang} />
 

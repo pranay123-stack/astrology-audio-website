@@ -7,10 +7,10 @@ import type { Locale } from "@/lib/types";
 
 /** The sections a newcomer is most likely after, in the order they would explore them. */
 const TILES = [
+  { key: "nakshatraDasha", href: "/nakshatra-dasha" },
   { key: "latestMatches", href: "/latest-matches" },
   { key: "predictionRecords", href: "/prediction-records" },
   { key: "research", href: "/horoscope-research" },
-  { key: "fixing", href: "/horoscope-research/fixing" },
   { key: "kpChart", href: "/kp-chart" },
   { key: "astroCricket", href: "/astro-cricket" },
   { key: "book", href: "/book" },

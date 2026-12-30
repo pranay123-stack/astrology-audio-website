@@ -24,7 +24,7 @@ export default async function DisclaimerPage() {
 
   if (lang === "hi") {
     return (
-      <LegalPage title={getDict(lang).footer.disclaimer} updated="2026-10-09" lang={lang}>
+      <LegalPage title={getDict(lang).footer.disclaimer} updated="2026-12-31" lang={lang}>
         <p>
           इस वेबसाइट पर <Fill value={business} placeholder="व्यवसाय का नाम" lang={lang} /> द्वारा प्रकाशित सभी ज्योतिष सामग्री — ऑडियो
           एपिसोड, लेख और परामर्श सहित — <strong>केवल जानकारी और मनोरंजन के उद्देश्य</strong> से दी जाती है।
@@ -40,18 +40,16 @@ export default async function DisclaimerPage() {
           <li>ज्योतिष सामग्री के आधार पर कभी भी दाँव न लगाएँ या कोई वित्तीय निर्णय न लें।</li>
           <li>यदि जुआ आपको नुकसान पहुँचा रहा है, तो निःशुल्क और गोपनीय सहायता के लिए किसी स्थानीय सहायता सेवा से संपर्क करें।</li>
         </ul>
-        <h2>सटीकता का कोई दावा नहीं</h2>
+        <h2>सटीकता के बारे में</h2>
         <p>
-          यह साइट किसी भी विश्लेषण की पिछली सटीकता दर या सफलता दर प्रकाशित नहीं करती और न ही उसका दावा करती है। पिछले विश्लेषण, चाहे
-          वे घटनाओं से मेल खाते दिखे हों या नहीं, भविष्य के विश्लेषणों के बारे में कुछ नहीं बताते।
+          नक्षत्र दशा हर भविष्यवाणी को मैच से पहले रिकॉर्ड करता है और मैच के बाद उसे पास या फ़ेल दिखाता है। वहाँ दिखाया गया सटीकता
+          प्रतिशत केवल इन्हीं रिकॉर्ड की गई भविष्यवाणियों का पिछला परिणाम है। पिछले परिणाम भविष्य के परिणामों की कोई गारंटी नहीं देते।
         </p>
         <h2>व्यक्तिगत मार्गदर्शन</h2>
         <p>
           ज्योतिष पेशेवर चिकित्सा, मनोवैज्ञानिक, कानूनी या वित्तीय सलाह का विकल्प नहीं है। ऐसे मामलों के लिए कृपया किसी योग्य विशेषज्ञ से
           परामर्श लें।
         </p>
-        <h2>नमूना सामग्री</h2>
-        <p>“नमूना” चिह्न वाले एपिसोड केवल प्रदर्शन के लिए हैं। उनके मैच, टीम नाम और ऑडियो वास्तविक विश्लेषण नहीं हैं।</p>
         <p>
           कोई प्रश्न? <Link href={contact}>हमसे संपर्क करें</Link>।
         </p>
@@ -60,7 +58,7 @@ export default async function DisclaimerPage() {
   }
 
   return (
-    <LegalPage title={getDict(lang).footer.disclaimer} updated="2026-10-09" lang={lang}>
+    <LegalPage title={getDict(lang).footer.disclaimer} updated="2026-12-31" lang={lang}>
       <p>
         All astrology content published on this website by <Fill value={business} placeholder="Business name" />,
         including audio episodes, written notes and consultations, is provided for <strong>informational and entertainment purposes
@@ -77,19 +75,15 @@ export default async function DisclaimerPage() {
         <li>Never place a bet or make a financial decision on the basis of astrology content.</li>
         <li>If gambling is causing you harm, contact a local support service for free, confidential help.</li>
       </ul>
-      <h2>No claims of accuracy</h2>
+      <h2>About accuracy</h2>
       <p>
-        This site does not publish or claim a historical accuracy rate or success rate for any reading. Past readings, whether they
-        appeared to match events or not, say nothing about future readings.
+        Nakshatra Dasha records every prediction before the result is known and marks it pass or fail after the match. The accuracy
+        percentage shown there is only the past record of those recorded predictions. Past results do not guarantee future results.
       </p>
       <h2>Personal guidance</h2>
       <p>
         Astrology is not a substitute for professional medical, psychological, legal or financial advice. Please consult a qualified
         professional for those matters.
-      </p>
-      <h2>Sample content</h2>
-      <p>
-        Episodes labelled “Sample” are demonstration placeholders. Their fixtures, team names and audio are not real readings.
       </p>
       <p>
         Questions? <Link href={contact}>Contact us</Link>.
