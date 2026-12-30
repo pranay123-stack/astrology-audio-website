@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { MoonStar } from "lucide-react";
 import { NakshatraDashaApp } from "@/components/kp/NakshatraDashaApp";
-import { TopicHero } from "@/components/topics/Topic";
+import { NakshatraHero } from "@/components/kp/NakshatraHero";
 import { getDict, localePath } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
 import { alternatesFor } from "@/lib/seo";
@@ -21,7 +20,7 @@ export default async function NakshatraDashaPage() {
   const t = getDict(await getLang()).nakDasha;
   return (
     <>
-      <TopicHero icon={MoonStar} eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+      <NakshatraHero eyebrow={t.eyebrow} title={t.title} tagline={t.tagline} intro={t.intro} stats={t.stats} />
       <section className="container-page py-10">
         <NakshatraDashaApp />
       </section>

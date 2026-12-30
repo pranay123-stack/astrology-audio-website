@@ -23,7 +23,7 @@ export const en = {
     skip: "Skip to content",
     homeAria: (site: string) => `${site} — home`,
     /** The header's dropdowns: the menu items grouped so the whole menu fits on one line. */
-    groups: { matches: "Matches", learn: "Learn", research: "Research", tools: "Free Tools" },
+    groups: { matches: "Matches", learn: "Learn", research: "Research", tools: "Astro Pro" },
     /** One line under each page in the dropdowns, the phone menu and the home page's "Start here". */
     desc: {
       latestMatches: "Newest match readings: BBL, IPL, T20, ODI",
@@ -405,11 +405,13 @@ export const en = {
   },
 
   nakDasha: {
-    metaTitle: "Nakshatra Dasha — the Moon's nakshatra divided like Vimshottari dasha",
-    metaDesc: "Find which nakshatra the Moon is in, when it entered and when it leaves, and that window divided in Vimshottari proportion into dasha, antar, pratyantar and sookshma periods with exact IST times.",
-    eyebrow: "KP astrology",
+    metaTitle: "Nakshatra Dasha — live T20 cricket astrology predictions",
+    metaDesc: "Live league T20 predictions from the Moon's nakshatra dasha and the betting market: the astrologer's team and its chance to win, 10 minutes after the toss, with every call checked pass or fail.",
+    eyebrow: "Astro Pro · Live T20",
     title: "Nakshatra Dasha",
-    intro: "Pick one of today's league T20 matches. From 10 minutes after the toss, the site shows which team is the favourite as per live odds, and each team's chance to win as per the astrologer.",
+    tagline: "Where the stars meet the scoreboard.",
+    intro: "Every league T20 match, read through the Moon's nakshatra and the live betting market. Ten minutes after the toss you get the astrologer's call — the team the stars back, the market favourite and each side's chance to win — and once the last ball is bowled, a pass or fail.",
+    stats: ["2500+ matches researched", "Live odds every 5 minutes", "Every call recorded: pass or fail"] as [string, string, string],
     date: "Date (IST)",
     time: "Time (IST)",
     timeHint: "Match start time in Indian Standard Time.",

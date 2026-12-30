@@ -38,7 +38,7 @@ test("home page shows the main sections and the sample-content notice", async ({
   // The menu, grouped so it fits one line: Home and Contact as links, four dropdowns between them.
   const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
   expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Contact"]);
-  expect(await main.getByRole("button").allInnerTexts()).toEqual(["Matches", "Learn", "Research", "Free Tools"]);
+  expect(await main.getByRole("button").allInnerTexts()).toEqual(["Matches", "Learn", "Research", "Astro Pro"]);
   // The hero's main button is the course; the KP chart has its own invitation.
   await expect(page.getByTestId("hero-learn")).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
   await expect(page.getByTestId("kp-promo").getByRole("link")).toHaveAttribute("href", "/kp-chart");
@@ -61,7 +61,7 @@ test("Hindi site: translated interface at /hi, and the switch keeps the page and
   await expect(page.getByRole("heading", { level: 1 })).toContainText("क्रिकेट भविष्यवाणी और जीवन ज्योतिष");
   const nav = page.getByRole("navigation", { name: "मुख्य" }).filter({ visible: true });
   expect(await nav.getByRole("link").allInnerTexts()).toEqual(["होम", "संपर्क"]);
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(["मैच", "सीखें", "शोध", "मुफ़्त टूल"]);
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(["मैच", "सीखें", "शोध", "एस्ट्रो प्रो"]);
   // Menu links stay inside /hi.
   await expect(page.getByTestId("home-book").getByRole("link", { name: "सुनें और पढ़ें" })).toHaveAttribute("href", "/hi/book");
   await expect(page.getByTestId("hero-kp")).toHaveAttribute("href", "/hi/kp-chart");

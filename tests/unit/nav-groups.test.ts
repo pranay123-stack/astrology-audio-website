@@ -7,7 +7,7 @@ describe("grouped header menu", () => {
   const menu = siteMenu({ showPremium: true, youtube: "https://youtube.com/@x" });
   const entries = groupMenu(menu);
 
-  it("is Home, Matches, Learn, Research, Free Tools, Contact", () => {
+  it("is Home, Matches, Learn, Research, Astro Pro, Contact", () => {
     expect(entries.map((e) => (e.kind === "link" ? e.node.key : e.key))).toEqual(["home", "matches", "learn", "research", "tools", "contact"]);
   });
 

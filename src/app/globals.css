@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Width from which the grouped menu (Home, Matches, Learn, Research, Free Tools, Contact) shows in the header; narrower: the ☰ Menu button and the bottom bar. */
+  /* Width from which the grouped menu (Home, Matches, Learn, Research, Astro Pro, Contact) shows in the header; narrower: the ☰ Menu button and the bottom bar. */
   --breakpoint-nav: 64rem;
   /* Red and yellow theme: deep crimson surfaces, saffron/yellow accents.
      Token names are historical (navy/plum/gold) so components stay untouched. */

@@ -53,7 +53,7 @@ const SHORTCUTS: Partial<Record<NavGroupKey, MenuNode[]>> = {
 export type NavEntry = { kind: "link"; node: MenuNode } | { kind: "group"; key: NavGroupKey; items: MenuNode[] };
 
 /**
- * Home, Matches, Learn, Research, Free Tools, Contact. A menu item not listed in GROUP_OF goes under Learn,
+ * Home, Matches, Learn, Research, Astro Pro, Contact. A menu item not listed in GROUP_OF goes under Learn,
  * so a page added to the menu later is never missing from the header.
  */
 export function groupMenu(menu: MenuNode[]): NavEntry[] {
