@@ -9,31 +9,13 @@ import { getToolAccess, spendTry, type ToolAccess } from "@/lib/auth/tool-access
 import { matchPattern, type BatCall } from "@/lib/kp/match-patterns";
 import { matchVerdict, type Side, type Verdict } from "@/lib/kp/match-verdict";
 import { espnMatch, espnMatches, espnToss, type Match } from "@/lib/odds/espn";
+import { battingFirst, FORMAT_HOURS, matchCard, parseToss, type MatchCard } from "@/lib/odds/espn-parse";
 import { lookupMarket } from "@/lib/odds/the-odds-api";
 import { rateLimit } from "@/lib/rate-limit";
 
-/** The toss is taken as 30 minutes before the start (T20 and ODI); the prediction opens 10 minutes after it. */
-const TOSS_BEFORE_START_MS = 30 * 60 * 1000;
-const OPENS_AFTER_TOSS_MS = 10 * 60 * 1000;
 const HOUR_MS = 3_600_000;
 
-/** A match box on the page. Times are UTC milliseconds; the page shows them in the visitor's time zone. */
-export interface MatchCard {
-  league: string;
-  event: string;
-  leagueName: string;
-  home: string;
-  away: string;
-  startMs: number;
-  hours: number;
-  format: "T20" | "ODI";
-  international: boolean;
-  /** ESPN's state: "pre", "in" or "post". */
-  state: string;
-  /** When "Show prediction" works: from 10 minutes after the toss until the match ends. */
-  opensAt: number;
-  endsAt: number;
-}
+export type { MatchCard };
 
 /** What every visitor sees: the teams, the reading and the market, never the dasha periods. */
 export interface MatchReading {
@@ -64,7 +46,10 @@ export interface AdminDetail {
   calls: Record<string, BatCall>;
 }
 
-export type ListResponse = { ok: true; matches: MatchCard[]; admin: boolean; now: number } | { ok: false; error: string };
+export type ListResponse =
+  | { ok: true; matches: MatchCard[]; admin: boolean; now: number }
+  /** `browser`: the server could not reach ESPN; the page loads the list itself. `detail`: the cause, for the administrator. */
+  | { ok: false; error: string; browser?: true; admin?: boolean; detail?: string };
 
 export type MatchResponse =
   | { ok: true; reading: MatchReading; admin: AdminDetail | null; access: ToolAccess }
@@ -75,21 +60,6 @@ async function clientIp(): Promise<string> {
   const h = await headers();
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
 }
-
-const card = (m: Match): MatchCard => ({
-  league: m.league,
-  event: m.event,
-  leagueName: m.leagueName,
-  home: m.home,
-  away: m.away,
-  startMs: m.startMs,
-  hours: m.hours,
-  format: m.format,
-  international: m.international,
-  state: m.state,
-  opensAt: m.startMs - TOSS_BEFORE_START_MS + OPENS_AFTER_TOSS_MS,
-  endsAt: m.startMs + m.hours * HOUR_MS,
-});
 
 const Range = z.object({ from: z.number().finite(), to: z.number().finite() }).refine((r) => r.to > r.from && r.to - r.from <= 2 * 24 * HOUR_MS);
 
@@ -106,14 +76,31 @@ export async function listMatches(range: { from: number; to: number }): Promise<
   const { from, to } = parsed.data;
   if (!admin && (from > now + 36 * HOUR_MS || to < now - 36 * HOUR_MS)) return { ok: false, error: "Only today's matches are shown." };
   try {
-    return { ok: true, matches: (await espnMatches(from, to)).map(card), admin, now };
+    return { ok: true, matches: (await espnMatches(from, to)).map(matchCard), admin, now };
   } catch (err) {
-    console.error("match list failed", err instanceof Error ? err.message : err);
-    return { ok: false, error: "Today's matches could not be loaded. Please try again in a minute." };
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("match list failed", detail);
+    return { ok: false, browser: true, admin, error: "Today's matches could not be loaded. Please try again in a minute.", ...(admin ? { detail } : {}) };
   }
 }
 
-const Pick = z.object({ league: z.string().regex(/^\d{1,12}$/), event: z.string().regex(/^\d{1,12}$/), startMs: z.number().finite() });
+const Id = z.string().regex(/^\d{1,12}$/);
+/** The match as the browser read it from ESPN, used only when the server cannot reach ESPN. */
+const BrowserMatch = z.object({
+  league: Id,
+  event: Id,
+  leagueName: z.string().max(160),
+  home: z.string().min(1).max(100),
+  away: z.string().min(1).max(100),
+  startMs: z.number().finite(),
+  format: z.enum(["T20", "ODI"]),
+  international: z.boolean(),
+  state: z.string().max(12),
+  /** ESPN's toss note, e.g. "Hobart Hurricanes , elected to field first"; null before the toss. */
+  tossNote: z.string().max(200).nullable(),
+});
+const Pick = z.object({ league: Id, event: Id, startMs: z.number().finite(), browser: BrowserMatch.optional() });
+export type BrowserMatchInput = z.input<typeof BrowserMatch>;
 
 /**
  * The prediction for one match: the Nakshatra Dasha pattern of the period running when play
@@ -122,21 +109,29 @@ const Pick = z.object({ league: z.string().regex(/^\d{1,12}$/), event: z.string(
  * until the match ends (the administrator: any time). Uses one of a visitor's free tries; members
  * and administrators have no limit. Only an administrator gets the dasha periods themselves.
  */
-export async function readMatch(pick: { league: string; event: string; startMs: number }): Promise<MatchResponse> {
+export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchResponse> {
   const parsed = Pick.safeParse(pick);
   if (!parsed.success) return { ok: false, error: "Please choose a match." };
   const ip = await clientIp();
   if (!rateLimit(`nakdasha:${ip}`, 120, 10 * 60 * 1000).ok) return { ok: false, error: "Too many requests in a short time. Please wait a few minutes." };
   let m: Match | null;
+  let fromBrowser = false;
   try {
     m = await espnMatch(parsed.data.league, parsed.data.event, parsed.data.startMs);
   } catch {
-    m = null;
+    // The server cannot reach ESPN: use the match the browser read, if it is the one asked for
+    // and its start time is plausible (today, give or take a day).
+    const b = parsed.data.browser;
+    m =
+      b && b.league === parsed.data.league && b.event === parsed.data.event && Math.abs(b.startMs - Date.now()) < 36 * HOUR_MS
+        ? { ...b, hours: FORMAT_HOURS[b.format] }
+        : null;
+    fromBrowser = !!m;
   }
   if (!m) return { ok: false, error: "This match could not be found. Please reload the list." };
 
   const isAdmin = !!(await getAdmin());
-  const c = card(m);
+  const c = matchCard(m);
   const now = Date.now();
   if (!isAdmin && now < c.opensAt) return { ok: false, closed: "early", opensAt: c.opensAt, error: "The prediction opens 10 minutes after the toss." };
   // Over when ESPN says so (a T20 often finishes inside its 4 hours) or its time is up.
@@ -160,7 +155,14 @@ export async function readMatch(pick: { league: string; event: string; startMs: 
 
   // The toss (ESPN, free) and, for league matches, the market favourite (finding the match is
   // free; its prices cost credits, so international matches skip them).
-  const [toss, lookup] = await Promise.all([espnToss(m), lookupMarket(m.home, m.away, m.startMs, !m.international)]);
+  const browserToss = () => {
+    const t = parseToss({ notes: parsed.data.browser?.tossNote ? [{ type: "toss", text: parsed.data.browser.tossNote }] : [] });
+    return { status: "found" as const, toss: t, battingFirst: t ? battingFirst(t, m.home, m.away) : null };
+  };
+  const [toss, lookup] = await Promise.all([
+    fromBrowser ? Promise.resolve(browserToss()) : espnToss(m).then((r) => (r.status === "error" && parsed.data.browser ? browserToss() : r)),
+    lookupMarket(m.home, m.away, m.startMs, !m.international),
+  ]);
   const market: MatchReading["market"] =
     lookup.status === "found"
       ? { status: "found", sportTitle: lookup.sportTitle, names: lookup.names, prices: lookup.prices, books: lookup.books, checkedAt: lookup.checkedAt }

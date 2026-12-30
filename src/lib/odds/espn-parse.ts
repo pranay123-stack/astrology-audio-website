@@ -94,3 +94,77 @@ export function battingFirst(toss: Toss, home: string, away: string): string | n
   const other = winner === home ? away : home;
   return toss.choice === "bat" ? winner : other;
 }
+
+/** The toss is taken as 30 minutes before the start (T20 and ODI); the prediction opens 10 minutes after it. */
+export const TOSS_BEFORE_START_MS = 30 * 60 * 1000;
+export const OPENS_AFTER_TOSS_MS = 10 * 60 * 1000;
+const HOUR_MS = 3_600_000;
+
+/** A playable match: T20 or one-day, with its length. */
+export interface Match extends EspnFixture {
+  format: MatchFormat;
+  hours: number;
+}
+
+/**
+ * The T20 and one-day matches starting between `fromMs` and `toMs`, and earlier ones still being
+ * played (not finished ones from the day before), one per ESPN match, by start time.
+ */
+export function playableMatches(fixtures: EspnFixture[], fromMs: number, toMs: number, now: number): Match[] {
+  const byId = new Map<string, Match>();
+  for (const f of fixtures) {
+    if (!f.format) continue;
+    const hours = FORMAT_HOURS[f.format];
+    const startsInDay = f.startMs >= fromMs && f.startMs < toMs;
+    const stillOn = f.startMs < fromMs && f.state !== "post" && f.startMs + hours * HOUR_MS > now;
+    if (!startsInDay && !stillOn) continue;
+    byId.set(`${f.league}:${f.event}`, { ...f, format: f.format, hours });
+  }
+  return [...byId.values()].sort((a, b) => a.startMs - b.startMs);
+}
+
+/** A match box on the page. Times are UTC milliseconds; the page shows them in the visitor's time zone. */
+export interface MatchCard {
+  league: string;
+  event: string;
+  leagueName: string;
+  home: string;
+  away: string;
+  startMs: number;
+  hours: number;
+  format: MatchFormat;
+  international: boolean;
+  /** ESPN's state: "pre", "in" or "post". */
+  state: string;
+  /** When "Show prediction" works: from 10 minutes after the toss until the match ends. */
+  opensAt: number;
+  endsAt: number;
+}
+
+export const matchCard = (m: Match): MatchCard => ({
+  league: m.league,
+  event: m.event,
+  leagueName: m.leagueName,
+  home: m.home,
+  away: m.away,
+  startMs: m.startMs,
+  hours: m.hours,
+  format: m.format,
+  international: m.international,
+  state: m.state,
+  opensAt: m.startMs - TOSS_BEFORE_START_MS + OPENS_AFTER_TOSS_MS,
+  endsAt: m.startMs + m.hours * HOUR_MS,
+});
+
+/** The UTC dates (YYYYMMDD) ESPN's scoreboard needs to cover a local day, plus the day before. */
+export function espnDates(fromMs: number, toMs: number): string[] {
+  const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, "");
+  const days: string[] = [];
+  for (let t = fromMs - 86_400_000; t <= toMs + 1; t += 86_400_000) days.push(ymd(t));
+  days.push(ymd(toMs));
+  return [...new Set(days)];
+}
+
+export const ESPN_HEADER_URL = (date: string) => `https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&dates=${date}`;
+export const ESPN_SUMMARY_URL = (league: string, event: string) =>
+  `https://site.api.espn.com/apis/site/v2/sports/cricket/${encodeURIComponent(league)}/summary?event=${encodeURIComponent(event)}`;

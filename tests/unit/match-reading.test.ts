@@ -9,7 +9,7 @@ import aucklandBat from "../fixtures/espn/summary-auckland-bat.json";
 import ndField from "../fixtures/espn/summary-nd-field.json";
 import perthPre from "../fixtures/espn/summary-bbl-perth-pre.json";
 import heatStrikers from "../fixtures/espn/summary-bbl-heat-strikers-2026-12-28.json";
-import { battingFirst, espnFixtures, formatOf, isInternationalSeries, parseToss } from "@/lib/odds/espn-parse";
+import { battingFirst, espnFixtures, formatOf, isInternationalSeries, matchCard, parseToss, playableMatches } from "@/lib/odds/espn-parse";
 import { pickFixture } from "@/lib/odds/match";
 
 // Real snapshots from The Odds API, 30 Dec 2026 (events list and one BBL match's odds, AU + UK books).
@@ -121,6 +121,29 @@ describe("the toss from ESPN", () => {
     expect(by("Australia")).toMatchObject({ format: null, international: true });
     expect(formatOf({ generalClassCard: "First-class", eventType: "Test" })).toBeNull();
     expect(formatOf({ generalClassCard: "Women's T20", eventType: "" })).toBe("T20");
+  });
+
+  it("lists a day's T20 and one-day matches: not yesterday's finished ones, yes yesterday's still running", () => {
+    const list = espnFixtures(header30);
+    // 30 Dec in India: 29 Dec 18:30 UTC to 30 Dec 18:30 UTC; "now" is when the snapshot was taken.
+    const day = { from: Date.parse("2026-12-29T18:30:00Z"), to: Date.parse("2026-12-30T18:30:00Z") };
+    const now = Date.parse("2026-12-30T05:29:19Z");
+    const shown = playableMatches(list, day.from, day.to, now);
+    const names = shown.map((m) => `${m.home} v ${m.away}`);
+    expect(names).toContain("Perth Scorchers v Sydney Thunder");
+    expect(names).toContain("Canterbury Women v Auckland Women");
+    expect(names).not.toContain("Australia v New Zealand");
+    // 30 Dec in New York starts at 05:00 UTC: a match that began earlier and finished is left out,
+    // one that began earlier and is still being played stays.
+    const ny = playableMatches(list, Date.parse("2026-12-30T05:00:00Z"), Date.parse("2026-12-31T05:00:00Z"), now).map((m) => `${m.home} v ${m.away}`);
+    expect(ny).not.toContain("Canterbury Women v Auckland Women");
+    expect(ny).toContain("Canterbury v Auckland");
+    expect(ny).toContain("Perth Scorchers v Sydney Thunder");
+    expect(shown.find((m) => m.home === "Ghani")?.hours).toBe(8);
+    // The prediction opens 20 minutes before the start (10 after a toss 30 minutes before) and closes at the end.
+    const perth = matchCard(shown.find((m) => m.home === "Perth Scorchers")!);
+    expect(new Date(perth.opensAt).toISOString()).toBe("2026-12-30T07:55:00.000Z");
+    expect(new Date(perth.endsAt).toISOString()).toBe("2026-12-30T12:15:00.000Z");
   });
 
   it("tells tours and world cups from leagues by the series name", () => {

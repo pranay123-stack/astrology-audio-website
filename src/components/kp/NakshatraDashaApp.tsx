@@ -2,7 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy } from "lucide-react";
-import { listMatches, readMatch, type AdminDetail, type ListResponse, type MatchCard, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
+import { listMatches, readMatch, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
+import { espnDates, espnFixtures, ESPN_HEADER_URL, ESPN_SUMMARY_URL, matchCard, playableMatches, type MatchCard } from "@/lib/odds/espn-parse";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
@@ -54,6 +55,28 @@ function dayRange(day: string): { from: number; to: number } {
 
 const keyOf = (m: Pick<MatchCard, "league" | "event">) => `${m.league}:${m.event}`;
 
+async function getEspn(url: string): Promise<unknown> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/**
+ * The day's matches read by the browser straight from ESPN, for when the server cannot reach it
+ * (ESPN answers browsers from anywhere). The prediction itself is still worked out on the server.
+ */
+async function browserList(range: { from: number; to: number }): Promise<MatchCard[]> {
+  const lists = await Promise.all(espnDates(range.from, range.to).map((d) => getEspn(ESPN_HEADER_URL(d)).catch(() => null)));
+  if (lists.every((j) => j === null)) throw new Error("ESPN unavailable");
+  return playableMatches(lists.flatMap((j) => (j ? espnFixtures(j) : [])), range.from, range.to, Date.now()).map(matchCard);
+}
+
+/** ESPN's toss note for a match, read by the browser (null before the toss). */
+async function browserTossNote(m: MatchCard): Promise<string | null> {
+  const json = (await getEspn(ESPN_SUMMARY_URL(m.league, m.event)).catch(() => null)) as { notes?: { type?: string; text?: string }[] } | null;
+  return json?.notes?.find((x) => x.type === "toss")?.text ?? null;
+}
+
 type Phase = "live" | "soon" | "ended";
 /** Live: from the toss to the end; soon: before the toss; ended: over. */
 function phaseOf(m: MatchCard, now: number): Phase {
@@ -72,6 +95,8 @@ export function NakshatraDashaApp() {
   const [day, setDay] = useState("");
   const [now, setNow] = useState(0);
   const [list, setList] = useState<ListResponse | null>(null);
+  /** True when the list came from the browser because the server could not reach ESPN. */
+  const [viaBrowser, setViaBrowser] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -83,7 +108,19 @@ export function NakshatraDashaApp() {
 
   const load = useCallback(async (d: string) => {
     setLoading(true);
-    const res = await listMatches(dayRange(d)).catch(() => ({ ok: false as const, error: "Today's matches could not be loaded. Please try again in a minute." }));
+    const range = dayRange(d);
+    const res: ListResponse = await listMatches(range).catch(() => ({ ok: false, browser: true, error: "Today's matches could not be loaded. Please try again in a minute." }));
+    if (!res.ok && res.browser) {
+      const matches = await browserList(range).catch(() => null);
+      if (matches) {
+        if (res.detail) console.warn("Server could not reach ESPN:", res.detail);
+        setViaBrowser(true);
+        setList({ ok: true, matches, admin: !!res.admin, now: Date.now() });
+        setLoading(false);
+        return;
+      }
+    }
+    setViaBrowser(false);
     setList(res);
     setLoading(false);
   }, []);
@@ -126,7 +163,22 @@ export function NakshatraDashaApp() {
       return;
     }
     setBusy(key);
-    const res: MatchResponse = await readMatch({ league: m.league, event: m.event, startMs: m.startMs }).catch(() => ({ ok: false, error: r.failed }));
+    let browser: BrowserMatchInput | undefined;
+    if (viaBrowser) {
+      browser = {
+        league: m.league,
+        event: m.event,
+        leagueName: m.leagueName,
+        home: m.home,
+        away: m.away,
+        startMs: m.startMs,
+        format: m.format,
+        international: m.international,
+        state: m.state,
+        tossNote: await browserTossNote(m),
+      };
+    }
+    const res: MatchResponse = await readMatch({ league: m.league, event: m.event, startMs: m.startMs, browser }).catch(() => ({ ok: false, error: r.failed }));
     setBusy(null);
     if (res.access) setAccess(res.access);
     if (!res.ok) {
