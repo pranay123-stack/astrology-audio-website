@@ -49,7 +49,7 @@ export function HeroToday({ teams }: { teams: TeamSummary[] }) {
       label={m ? (live ? h.heroLive : h.heroToday) : h.heroToday}
       live={live}
       teams={m ? [teamFor(m.home, teams), teamFor(m.away, teams)] : null}
-      caption={m ? `${m.leagueName} · ${live ? h.heroLive : clock(m.startMs)}` : undefined}
+      caption={m ? (live ? m.leagueName : `${m.leagueName} · ${clock(m.startMs)}`) : undefined}
       empty={
         <span className="flex flex-col items-center gap-2 py-2 text-center">
           {state === null ? (

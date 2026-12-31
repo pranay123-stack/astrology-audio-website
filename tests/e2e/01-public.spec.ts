@@ -29,7 +29,9 @@ test("home page shows the main sections and the sample-content notice", async ({
   // today's T20 predictions and the testimonials, the match readings, and the rest of the site below.
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Cricket Predictions & Life Astrology");
   await expect(page.getByTestId("hero-today")).toHaveAttribute("href", "/nakshatra-dasha");
-  await expect(page.getByTestId("hero-today")).toContainText("Today's T20 prediction");
+  // Live or still to start, depending on the time of day (the ESPN recording is time-shifted).
+  await expect(page.getByTestId("hero-today")).toContainText(/Live now|Today's T20 prediction/);
+  await expect(page.getByTestId("hero-today")).toHaveAttribute("aria-label", /^Today's T20 prediction: .+ vs .+$/);
   await expect(page.getByTestId("hero-today").locator(".animate-spin")).toHaveCount(0);
   const pro = page.getByTestId("home-astro-pro");
   await expect(pro).toContainText("Today's T20 predictions");
@@ -41,10 +43,13 @@ test("home page shows the main sections and the sample-content notice", async ({
   await expect(page.getByTestId("door-learn-extra")).toHaveAttribute("href", "https://appastrocricket.com");
   await expect(page.getByTestId("door-research-cta")).toHaveAttribute("href", "/horoscope-research");
   for (const d of ["predict", "learn", "research"]) await expect(page.getByTestId(`door-${d}`).locator("ul a")).toHaveCount(5);
+  // Testimonials sit right after the prediction section, but only render when the site has some.
   const order = await page.evaluate(() =>
-    ["doors-heading", "astro-pro-heading", "testimonials-heading", "cricket-heading", "featured-heading", "mantra-heading", "about-heading"].map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? -1),
+    ["doors-heading", "astro-pro-heading", "testimonials-heading", "cricket-heading", "featured-heading", "mantra-heading", "about-heading"]
+      .filter((id) => id !== "testimonials-heading" || document.getElementById(id))
+      .map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? -1),
   );
-  expect(order.every((y, i) => y > 0 && (i === 0 || y > order[i - 1]))).toBe(true);
+  expect(order.every((y, i) => y > 0 && (i === 0 || y > order[i - 1])), JSON.stringify(order)).toBe(true);
   // The menu, grouped so it fits one line: one dropdown per kind of visitor, then the course portal and Contact.
   const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
   expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Course", "Contact"]);
