@@ -21,6 +21,7 @@ export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall
   "Ju-Ju": "bat2",
   "Ju-Ra": "bat2",
   "Ju-Mo": "bat1",
+  "Ju-Su": "bat2",
   // Saturn (Shani) dasha (Pushya, Anuradha, Uttara Bhadrapada), 2026-12-31.
   "Sa-Ju": "bat2",
   "Sa-Mo": "bat2",
@@ -41,6 +42,18 @@ export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall
   "Ke-Me": "bat2",
   "Ke-Ju": "bat2",
   "Ke-Ra": "bat1",
+  // Mars dasha (Mrigashira, Chitra, Dhanishta), 2026-12-31.
+  "Ma-Su": "bat1",
+  "Ma-Ju": "bat2",
+  "Ma-Ve": "bat2",
+  // Venus (Shukra) dasha (Bharani, Purva Phalguni, Purva Ashadha), 2026-12-31.
+  "Ve-Me": "bat2",
+  "Ve-Ra": "bat2",
+  "Ve-Ju": "bat1",
+  // Moon dasha (Rohini, Hasta, Shravana), 2026-12-31.
+  "Mo-Ke": "bat1",
+  "Mo-Ra": "bat1",
+  "Mo-Ve": "bat1",
 };
 
 export function matchPattern(dasha: DashaLord, antar: DashaLord): BatCall | null {
