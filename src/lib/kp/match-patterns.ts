@@ -31,6 +31,12 @@ export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall
   "Ra-Ra": "bat2",
   "Ra-Sa": "bat2",
   "Ra-Ve": "bat2",
+  // Mercury (Budha) dasha (Ashlesha, Jyeshtha, Revati), 2026-12-31.
+  "Me-Sa": "bat2",
+  "Me-Ju": "bat1",
+  "Me-Ma": "bat2",
+  "Me-Ve": "bat2",
+  "Me-Ra": "bat1",
 };
 
 export function matchPattern(dasha: DashaLord, antar: DashaLord): BatCall | null {
