@@ -6,7 +6,7 @@ import { ArrowRight, CheckCircle2, Loader2, MoonStar, Radio, XCircle } from "luc
 import { listMatches, matchResults, predictionAccuracy, type Accuracy, type PredictionRecord } from "@/app/[lang]/nakshatra-dasha/actions";
 import { browserList, dayRange, localDay, phaseOf, type Phase } from "@/components/kp/match-list";
 import { withToss, type MatchCard } from "@/lib/odds/espn-parse";
-import { periodRange } from "@/lib/kp/accuracy";
+import { MIN_ACCURACY_SAMPLE, periodRange } from "@/lib/kp/accuracy";
 import { localePath } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -63,6 +63,8 @@ export function AstroProLive() {
     { label: h.proWeek, a: week },
     { label: h.proAll, a: all },
   ].filter((s) => s.a && s.a.overall.percent !== null);
+  // A percentage of a handful of results says nothing: until there are enough, say they are being recorded.
+  const enough = (all?.overall.pass ?? 0) + (all?.overall.fail ?? 0) >= MIN_ACCURACY_SAMPLE;
   const href = localePath(lang, "/nakshatra-dasha");
 
   return (
@@ -79,7 +81,12 @@ export function AstroProLive() {
           </p>
           <h2 id="astro-pro-heading" className="text-3xl font-semibold sm:text-4xl">{h.proTitle}</h2>
           <p className="text-ink/80">{h.proBody}</p>
-          {stats.length > 0 && (
+          {all && !enough && (
+            <p className="rounded-xl border border-gold/30 bg-black/30 px-4 py-2.5 text-sm text-ink/80" data-testid="home-astro-recording">
+              {h.proRecording}
+            </p>
+          )}
+          {enough && stats.length > 0 && (
             <ul className="flex flex-wrap gap-3" data-testid="home-astro-accuracy">
               {stats.map(({ label, a }) => {
                 const o = a!.overall;

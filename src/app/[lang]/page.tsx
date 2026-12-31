@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Compass, ExternalLink, GraduationCap, Headphones, Quote, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, ExternalLink, GraduationCap, Headphones, MoonStar, Quote } from "lucide-react";
 import { EpisodeCard } from "@/components/episodes/EpisodeCard";
 import { MatchCard } from "@/components/episodes/MatchCard";
-import { MediaAction } from "@/components/episodes/MediaAction";
-import { HeroMatchStage } from "@/components/home/HeroMatchStage";
+import { HeroToday } from "@/components/home/HeroToday";
 import { AstroProLive } from "@/components/home/AstroProLive";
 import { AudienceDoors } from "@/components/home/AudienceDoors";
 import { TestimonialCard } from "@/components/home/TestimonialCard";
@@ -13,14 +12,13 @@ import { ReelsStrip } from "@/components/episodes/ReelsStrip";
 import { learnPath } from "@/components/layout/nav";
 import { QuotesBand } from "@/components/layout/QuotesBand";
 import { Starfield } from "@/components/layout/Starfield";
-import { ZodiacWheel } from "@/components/layout/ZodiacWheel";
 import { CricketDisclaimer } from "@/components/ui/Disclaimer";
 import { EmptyState, SectionHeading } from "@/components/ui/SectionHeading";
 import { episodeHref, lengthLabel, posterUrl } from "@/lib/episodes";
 import { getDict, localePath, localizeEpisode, localizeProfile } from "@/lib/i18n";
 import { imageUrl } from "@/lib/media/urls";
 import { alternatesFor } from "@/lib/seo";
-import { getEpisodes, getProfile } from "@/lib/queries";
+import { getEpisodes, getProfile, getTeams } from "@/lib/queries";
 import { getLang } from "@/lib/i18n/server";
 import { TESTIMONIAL_CATEGORIES, TOPICS } from "@/lib/topics";
 import type { EpisodeListing, Locale } from "@/lib/types";
@@ -39,7 +37,7 @@ export default async function HomePage() {
   const lang = await getLang();
   const t = getDict(lang);
   const href = (path: string) => localePath(lang, path);
-  const [latest, upcoming, recentCricket, guide, testimonials, all, players, predictions, rawProfile] = await Promise.all([
+  const [latest, upcoming, recentCricket, guide, testimonials, all, players, predictions, rawProfile, teams] = await Promise.all([
     getEpisodes({ section: "general", limit: 5, sort: "latest" }),
     getEpisodes({ section: "cricket", withMatch: true, timing: "upcoming", sort: "match_date_asc", limit: 3 }),
     // Newest match first (not newest post): course lessons on old matches must not crowd out this week's games.
@@ -50,14 +48,13 @@ export default async function HomePage() {
     getEpisodes({ ...TOPICS.players, limit: 1 }),
     getEpisodes({ ...TOPICS.predictionRecords, limit: 1 }),
     getProfile(),
+    getTeams(),
   ]);
-  const cricket = upcoming.items.length > 0 ? upcoming.items : recentCricket.items.slice(0, 3);
-  const heroMatch = upcoming.items[0] ?? recentCricket.items[0];
+  const cricket = (upcoming.items.length > 0 ? upcoming.items : distinctMatches(recentCricket.items)).slice(0, 3);
   const profile = localizeProfile(rawProfile, lang);
   const portrait = imageUrl(profile.profile_image_path);
   const amazon = profile.social_links?.amazon;
   const [featured, ...more] = latest.items;
-  const heroEpisode = featured ? localizeEpisode(featured, lang) : null;
   // The scoreboard: what the site holds, counted live.
   const score = [
     { n: recentCricket.total, label: t.home.scoreMatches },
@@ -84,11 +81,11 @@ export default async function HomePage() {
             </h1>
             <p className="max-w-xl text-lg text-ink/80">{t.home.intro}</p>
             <div className="flex flex-wrap gap-3">
-              <Link href={href(learnPath(t.learn.subject))} className="btn-gold px-6 py-3 text-base" data-testid="hero-learn">
-                <GraduationCap className="h-5 w-5" aria-hidden /> {t.nav.learn}
+              <Link href={href("/nakshatra-dasha")} className="btn-gold px-6 py-3 text-base" data-testid="hero-predict">
+                <MoonStar className="h-5 w-5" aria-hidden /> {t.home.heroPredict}
               </Link>
-              <Link href={href("/kp-chart")} className="btn-ghost px-6 py-3 text-base" data-testid="hero-kp">
-                <Compass className="h-5 w-5" aria-hidden /> {t.menu.kpChart}
+              <Link href={href(learnPath(t.learn.subject))} className="btn-ghost px-6 py-3 text-base" data-testid="hero-learn">
+                <GraduationCap className="h-5 w-5" aria-hidden /> {t.nav.learn}
               </Link>
             </div>
             {score.length > 0 && (
@@ -101,46 +98,10 @@ export default async function HomePage() {
                 ))}
               </ul>
             )}
-            <p className="text-sm text-ink/70">
-              {t.home.statKp} · {t.home.statLangs}
-            </p>
           </div>
 
-          {heroMatch?.match ? (
-            // The latest match on a turning zodiac wheel: the two teams, their captains and logos.
-            <HeroMatchStage episode={heroMatch} lang={lang} />
-          ) : (
-            <div className="relative mx-auto w-full max-w-md lg:max-w-lg">
-              {/* The wheel of planets around a match; its square corners fade into the page. */}
-              <Image
-                src="/hero-cricket-astrology.webp"
-                alt={t.home.heroImageAlt}
-                width={1254}
-                height={1254}
-                priority
-                sizes="(min-width: 1024px) 512px, 90vw"
-                className="h-auto w-full drop-shadow-[0_0_60px_rgb(252_196_25/0.35)] [mask-image:radial-gradient(circle,black_70%,transparent_80%)]"
-                data-testid="hero-image"
-              />
-              {heroEpisode && (
-                <div
-                  className="relative mx-4 -mt-2 flex items-center gap-4 rounded-2xl border border-gold/30 bg-night/85 p-4 shadow-[var(--shadow-glow)] backdrop-blur-md sm:mx-10"
-                  data-testid="hero-latest"
-                >
-                  <MediaAction episode={heroEpisode} lang={lang} label={heroEpisode.title} />
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold tracking-[0.2em] text-gold uppercase">{t.home.latestReading}</p>
-                    <Link href={episodeHref(heroEpisode, lang)} lang={heroEpisode.text_lang} className="line-clamp-1 text-sm font-semibold hover:text-gold-soft">
-                      {heroEpisode.title}
-                    </Link>
-                    <p className="text-xs text-muted">
-                      {heroEpisode.category.name} · {lengthLabel(heroEpisode, lang)}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {/* Today's league T20 match on the turning wheel, leading to Nakshatra Dasha. */}
+          <HeroToday teams={teams} />
         </div>
       </section>
 
@@ -149,6 +110,27 @@ export default async function HomePage() {
 
       {/* Match Prediction: today's league T20 matches, their pass / fail and the recorded accuracy. */}
       <AstroProLive />
+
+      {testimonials.items.length > 0 && (
+        <section className="relative overflow-hidden py-16" aria-labelledby="testimonials-heading">
+          {/* A warm band of light behind the testimonials. */}
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(252_196_25/0.12),transparent_65%)]" aria-hidden />
+          <div className="container-page relative">
+          <SectionHeading
+            id="testimonials-heading"
+            eyebrow={t.home.testimonialsEyebrow}
+            title={t.home.testimonialsTitle}
+            href={href("/testimonials")}
+            linkLabel={t.home.seeAll}
+          />
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {testimonials.items.map((e, i) => (
+              <TestimonialCard key={e.id} episode={e} lang={lang} index={i} />
+            ))}
+          </div>
+          </div>
+        </section>
+      )}
 
       {/* Cricket predictions: match readings when there are any, otherwise the guide */}
       <section className="relative py-16" aria-labelledby="cricket-heading">
@@ -212,19 +194,8 @@ export default async function HomePage() {
         )}
       </section>
 
-      {/* Spotlights: the free KP chart and the book */}
-      <section className="container-page grid gap-6 py-16 lg:grid-cols-2">
-        <div className="card relative flex flex-col gap-5 overflow-hidden p-8" data-testid="kp-promo">
-          <ZodiacWheel className="pointer-events-none absolute -right-20 -bottom-24 h-80 w-80 opacity-15" />
-          <p className="eyebrow relative flex items-center gap-2">
-            <Compass className="h-4 w-4" aria-hidden /> {t.home.kpEyebrow}
-          </p>
-          <h2 id="kp-promo-heading" className="relative text-3xl font-semibold sm:text-4xl">{t.home.kpTitle}</h2>
-          <p className="relative text-ink/80">{t.home.kpBody}</p>
-          <Link href={href("/kp-chart")} className="btn-gold relative mt-auto self-start px-6 py-3 text-base">
-            <Sparkles className="h-5 w-5" aria-hidden /> {t.home.kpCta}
-          </Link>
-        </div>
+      {/* The book */}
+      <section className="container-page py-16">
         <div className="card relative flex flex-col gap-5 overflow-hidden p-8 sm:flex-row sm:items-start" data-testid="home-book">
           {/* A drawn book cover: no cover image is available. */}
           <div className="flex h-44 w-32 shrink-0 flex-col justify-between rounded-r-lg rounded-l-sm border-l-4 border-gold bg-gradient-to-br from-plum-2 to-night p-3 shadow-[var(--shadow-glow)]">
@@ -262,27 +233,6 @@ export default async function HomePage() {
           </Link>
         </div>
       </section>
-
-      {testimonials.items.length > 0 && (
-        <section className="relative overflow-hidden py-16" aria-labelledby="testimonials-heading">
-          {/* A warm band of light behind the testimonials. */}
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(252_196_25/0.12),transparent_65%)]" aria-hidden />
-          <div className="container-page relative">
-          <SectionHeading
-            id="testimonials-heading"
-            eyebrow={t.home.testimonialsEyebrow}
-            title={t.home.testimonialsTitle}
-            href={href("/testimonials")}
-            linkLabel={t.home.seeAll}
-          />
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {testimonials.items.map((e, i) => (
-              <TestimonialCard key={e.id} episode={e} lang={lang} index={i} />
-            ))}
-          </div>
-          </div>
-        </section>
-      )}
 
       <ReelsStrip lang={lang} />
 
@@ -343,3 +293,15 @@ function CompactPost({ episode: raw, lang }: { episode: EpisodeListing; lang: Lo
   );
 }
 
+
+/** At most one card per match: a match often has several posts (its reading, its KP chart, a part 2). */
+function distinctMatches(items: EpisodeListing[]): EpisodeListing[] {
+  const seen = new Set<string>();
+  return items.filter((e) => {
+    if (!e.match) return false;
+    const key = `${e.match.match_date.slice(0, 10)}|${[e.match.team_a.id, e.match.team_b.id].sort().join("|")}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

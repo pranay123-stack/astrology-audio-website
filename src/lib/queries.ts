@@ -43,6 +43,12 @@ export async function getCompetitions() {
   return getPublicRepository().listCompetitions();
 }
 
+export async function getTeams() {
+  "use cache";
+  contentCache();
+  return getPublicRepository().listTeams();
+}
+
 export async function getEpisodes(query: EpisodeQuery) {
   "use cache";
   contentCache();

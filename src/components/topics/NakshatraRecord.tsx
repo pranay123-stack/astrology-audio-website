@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { CheckCircle2, MinusCircle, MoonStar, XCircle } from "lucide-react";
-import { summarizeAccuracy } from "@/lib/kp/accuracy";
+import { MIN_ACCURACY_SAMPLE, summarizeAccuracy } from "@/lib/kp/accuracy";
 import { settledBetween, type PredictionRecord } from "@/lib/odds/predictions";
 import { formatDate } from "@/lib/dates";
 import { getDict, localePath } from "@/lib/i18n";
@@ -22,6 +22,8 @@ export async function NakshatraRecord({ lang }: { lang: Locale }) {
   const records = (await settledBetween(Date.UTC(2026, 0, 1), Date.UTC(2100, 0, 1))).sort((a, b) => b.startMs - a.startMs);
   const acc = summarizeAccuracy(records);
   const o = acc.overall;
+  // The percentages only once there are enough results to mean something; the rows are always shown.
+  const enough = o.pass + o.fail >= MIN_ACCURACY_SAMPLE;
 
   return (
     <section className="container-page py-10" aria-labelledby="nak-record-heading" data-testid="nak-record-section">
@@ -34,7 +36,7 @@ export async function NakshatraRecord({ lang }: { lang: Locale }) {
             <h2 id="nak-record-heading" className="text-3xl font-semibold">{t.nakTitle}</h2>
             <p className="text-ink/80">{t.nakIntro}</p>
           </div>
-          {o.percent !== null && (
+          {enough && o.percent !== null && (
             <div className="rounded-2xl border border-gold/40 bg-black/30 px-6 py-4 text-center" data-testid="nak-record-overall">
               <span className="block text-[11px] font-semibold tracking-wide text-ink/70 uppercase">{r.overall}</span>
               <span className="block font-mono text-4xl font-bold text-gold-soft tabular-nums">{o.percent}%</span>
@@ -47,7 +49,12 @@ export async function NakshatraRecord({ lang }: { lang: Locale }) {
           <p className="text-sm text-muted" data-testid="nak-record-none">{t.nakNone}</p>
         ) : (
           <>
-            {acc.leagues.length > 0 && (
+            {!enough && (
+              <p className="text-sm text-muted" data-testid="nak-record-recording">
+                {d.home.proRecording}
+              </p>
+            )}
+            {enough && acc.leagues.length > 0 && (
               <ul className="flex flex-wrap gap-2" aria-label={r.leagueCol}>
                 {acc.leagues.map((l) => (
                   <li key={l.league} className="chip border border-line bg-white/5 py-1 text-ink/85 normal-case">

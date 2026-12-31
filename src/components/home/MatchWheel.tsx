@@ -2,11 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Radio } from "lucide-react";
 import { TeamBadge } from "@/components/episodes/TeamBadge";
-import { formatDate } from "@/lib/dates";
-import { episodeHref } from "@/lib/episodes";
-import { getDict, localizeEpisode } from "@/lib/i18n";
+import type { ReactNode } from "react";
 import { imageUrl } from "@/lib/media/urls";
-import type { EpisodeListing, Locale, TeamSummary } from "@/lib/types";
+import type { TeamSummary } from "@/lib/types";
 
 const SIGNS = [
   "♈",
@@ -36,27 +34,43 @@ const FONT =
   "'Segoe UI Symbol','Apple Symbols','DejaVu Sans','Noto Sans Symbols',sans-serif";
 
 /**
- * The hero's picture when a match reading exists: the latest match on a turning zodiac wheel.
- * The sign ring turns one way and the planets orbit the other; in the centre the two teams face
- * each other (captain's photo with the team logo, or the logo alone), with a spinning ball between
- * them. The whole stage links to the reading. Motion stops for visitors who ask for less motion.
+ * The hero's picture: a match on a turning zodiac wheel. The sign ring turns one way and the planets
+ * orbit the other; in the centre the two teams face each other (captain's photo with the team logo,
+ * or the logo alone), with a spinning ball between them. Without teams the centre holds `empty`.
+ * The whole stage is a link. Motion stops for visitors who ask for less motion. Works on the server
+ * and in the browser.
  */
-export function HeroMatchStage({
-  episode: raw,
-  lang,
+export function MatchWheel({
+  href,
+  ariaLabel,
+  label,
+  live = false,
+  teams,
+  caption,
+  empty,
+  vs,
+  testId = "hero-latest",
 }: {
-  episode: EpisodeListing;
-  lang: Locale;
+  href: string;
+  ariaLabel: string;
+  /** The small line at the top of the centre. */
+  label: string;
+  live?: boolean;
+  teams: [TeamSummary, TeamSummary] | null;
+  caption?: string;
+  /** The centre when there are no teams. */
+  empty?: ReactNode;
+  /** "vs" in the page's language. */
+  vs: string;
+  testId?: string;
 }) {
-  const e = localizeEpisode(raw, lang);
-  const t = getDict(lang);
-  const m = e.match!;
+  const [a, b] = teams ?? [null, null];
   return (
     <Link
-      href={episodeHref(e, lang)}
+      href={href}
       className="group relative mx-auto block aspect-square w-full max-w-[34rem] animate-rise"
-      aria-label={`${t.home.latestMatch}: ${m.team_a.name} ${t.common.vs} ${m.team_b.name}`}
-      data-testid="hero-latest"
+      aria-label={ariaLabel}
+      data-testid={testId}
     >
       {/* Glow behind the wheel, and each team's colour on its side. */}
       <span
@@ -65,12 +79,12 @@ export function HeroMatchStage({
       />
       <span
         className="absolute top-[30%] left-[4%] h-[40%] w-[34%] rounded-full opacity-40 blur-3xl"
-        style={{ background: m.team_a.primary_color }}
+        style={{ background: a?.primary_color ?? "#b8891a" }}
         aria-hidden
       />
       <span
         className="absolute top-[30%] right-[4%] h-[40%] w-[34%] rounded-full opacity-40 blur-3xl"
-        style={{ background: m.team_b.primary_color }}
+        style={{ background: b?.primary_color ?? "#b8891a" }}
         aria-hidden
       />
 
@@ -206,27 +220,22 @@ export function HeroMatchStage({
 
       {/* The match, in the centre of the wheel. */}
       <span className="absolute inset-[19%] flex flex-col items-center justify-center gap-1.5 rounded-full border-2 border-gold/60 bg-night/90 px-[6%] text-center shadow-[0_0_50px_-5px_rgb(252_196_25/0.55),inset_0_0_30px_rgb(0_0_0/0.6)] transition group-hover:border-gold sm:gap-2.5">
-        <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-[0.18em] text-gold uppercase sm:text-[11px]">
-          <Radio
-            className="h-3 w-3 animate-pulse sm:h-3.5 sm:w-3.5"
-            aria-hidden
-          />{" "}
-          {t.home.latestMatch}
+        <span className={`inline-flex items-center gap-1 text-[9px] font-bold tracking-[0.18em] uppercase sm:text-[11px] ${live ? "text-emerald-300" : "text-gold"}`}>
+          <Radio className="h-3 w-3 animate-pulse sm:h-3.5 sm:w-3.5" aria-hidden /> {label}
         </span>
-        <span className="flex w-full items-start justify-center gap-1 sm:gap-2">
-          <Side team={m.team_a} />
-          <span className="flex shrink-0 flex-col items-center gap-0.5 pt-2 sm:pt-4">
-            <CricketBall />
-            <span className="font-display text-lg leading-none text-gold-soft italic sm:text-2xl">
-              {t.common.vs}
+        {a && b ? (
+          <span className="flex w-full items-start justify-center gap-1 sm:gap-2">
+            <Side team={a} />
+            <span className="flex shrink-0 flex-col items-center gap-0.5 pt-2 sm:pt-4">
+              <CricketBall />
+              <span className="font-display text-lg leading-none text-gold-soft italic sm:text-2xl">{vs}</span>
             </span>
+            <Side team={b} />
           </span>
-          <Side team={m.team_b} />
-        </span>
-        <span className="text-[9px] font-semibold tracking-wide text-ink/75 uppercase sm:text-xs">
-          {m.competition.short_name || m.competition.name} ·{" "}
-          {formatDate(m.match_date, lang)}
-        </span>
+        ) : (
+          empty
+        )}
+        {caption && <span className="text-[9px] font-semibold tracking-wide text-ink/75 uppercase sm:text-xs">{caption}</span>}
       </span>
     </Link>
   );
@@ -265,8 +274,9 @@ function Side({ team }: { team: TeamSummary }) {
           <TeamBadge team={team} size={72} />
         </span>
       )}
-      <span className="max-w-full truncate text-xs font-bold text-ink sm:text-base">
-        {team.short_name || team.name}
+      {/* The full name under the badge (the badge already carries the short code). */}
+      <span className="line-clamp-2 max-w-full text-xs leading-tight font-bold break-words text-ink sm:text-sm">
+        {team.name}
       </span>
       {team.captain_name && (
         <span className="line-clamp-2 max-w-full text-[9px] leading-tight break-words text-muted sm:text-xs">

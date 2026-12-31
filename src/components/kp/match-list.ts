@@ -1,4 +1,5 @@
 import { espnDates, espnFixtures, ESPN_HEADER_URL, matchCard, playableMatches, type MatchCard } from "@/lib/odds/espn-parse";
+import type { TeamSummary } from "@/lib/types";
 
 /** Browser-side helpers for listing a day's league T20 matches (shared by Nakshatra Dasha and the home page). */
 
@@ -40,5 +41,23 @@ export function phaseOf(m: MatchCard, now: number): Phase {
   if (m.state === "post" || now >= m.endsAt) return "ended";
   if (m.state === "in" || now >= m.startMs - 30 * 60_000) return "live";
   return "soon";
+}
+
+
+const HERO_ORDER: Record<Phase, number> = { live: 0, soon: 1, ended: 2 };
+
+/** A team as the site knows it (logo, colour), or a monogram for one it does not. */
+export function teamFor(name: string, known: TeamSummary[]): TeamSummary {
+  const hit = known.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
+  if (hit) return hit;
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const short = (words.length > 1 ? words.map((w) => w[0]).join("") : name.slice(0, 3)).slice(0, 3).toUpperCase();
+  return { id: name, name, short_name: short, logo_path: null, primary_color: "#7c2d12" };
+}
+
+/** The match the hero shows today: the one being played, else the next to start (none when all are over). */
+export function heroMatch(matches: MatchCard[], now: number): MatchCard | null {
+  const open = matches.filter((m) => phaseOf(m, now) !== "ended");
+  return open.sort((a, b) => HERO_ORDER[phaseOf(a, now)] - HERO_ORDER[phaseOf(b, now)] || a.startMs - b.startMs)[0] ?? null;
 }
 

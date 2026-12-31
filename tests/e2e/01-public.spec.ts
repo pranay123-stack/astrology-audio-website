@@ -25,10 +25,12 @@ test("the grouped menu fits one line from laptop width up, without pushing the p
 
 test("home page shows the main sections and the sample-content notice", async ({ page }) => {
   await gotoReady(page, "/");
-  // Cricket leads: the hero's card is the newest match reading, then three doors (one per kind of visitor),
-  // today's league T20 matches from Nakshatra Dasha, the match readings, and the rest of the site below.
+  // Cricket leads: the hero's wheel holds today's league T20 match, then three doors (one per kind of visitor),
+  // today's T20 predictions and the testimonials, the match readings, and the rest of the site below.
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Cricket Predictions & Life Astrology");
-  await expect(page.getByTestId("hero-latest").filter({ visible: true })).toContainText("Latest match reading");
+  await expect(page.getByTestId("hero-today")).toHaveAttribute("href", "/nakshatra-dasha");
+  await expect(page.getByTestId("hero-today")).toContainText("Today's T20 prediction");
+  await expect(page.getByTestId("hero-today").locator(".animate-spin")).toHaveCount(0);
   const pro = page.getByTestId("home-astro-pro");
   await expect(pro).toContainText("Today's T20 predictions");
   await expect(pro.getByTestId("home-astro-matches").or(pro.getByTestId("home-astro-none"))).toBeVisible();
@@ -40,7 +42,7 @@ test("home page shows the main sections and the sample-content notice", async ({
   await expect(page.getByTestId("door-research-cta")).toHaveAttribute("href", "/horoscope-research");
   for (const d of ["predict", "learn", "research"]) await expect(page.getByTestId(`door-${d}`).locator("ul a")).toHaveCount(5);
   const order = await page.evaluate(() =>
-    ["doors-heading", "astro-pro-heading", "cricket-heading", "featured-heading", "kp-promo-heading", "mantra-heading", "about-heading"].map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? -1),
+    ["doors-heading", "astro-pro-heading", "testimonials-heading", "cricket-heading", "featured-heading", "mantra-heading", "about-heading"].map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? -1),
   );
   expect(order.every((y, i) => y > 0 && (i === 0 || y > order[i - 1]))).toBe(true);
   // The menu, grouped so it fits one line: one dropdown per kind of visitor, then the course portal and Contact.
@@ -48,15 +50,15 @@ test("home page shows the main sections and the sample-content notice", async ({
   expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Course", "Contact"]);
   expect(await main.getByRole("button").allInnerTexts()).toEqual(["Predictions", "Learn", "Research"]);
   await expect(main.getByTestId("menu-course")).toHaveAttribute("href", "https://appastrocricket.com");
-  // The hero's main button is the course; the KP chart has its own invitation.
+  // The hero's main button is today's predictions, then the course.
+  await expect(page.getByTestId("hero-predict")).toHaveAttribute("href", "/nakshatra-dasha");
   await expect(page.getByTestId("hero-learn")).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
-  await expect(page.getByTestId("kp-promo").getByRole("link")).toHaveAttribute("href", "/kp-chart");
+  await expect(page.getByTestId("kp-promo")).toHaveCount(0);
   await expect(page.getByTestId("demo-banner")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Latest in Astrology" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Cricket Astrology", exact: true })).toBeVisible();
   await expect(page.getByTestId("match-card").filter({ visible: true })).toHaveCount(3);
   // One featured post with the next ones beside it, the KP chart and the book side by side, and the daily mantra.
-  await expect(page.getByTestId("hero-kp")).toHaveAttribute("href", "/kp-chart");
   await expect(page.getByTestId("hero-stats")).toContainText("Lessons & videos");
   await expect(page.getByTestId("home-more-latest").locator("li")).toHaveCount(4);
   await expect(page.getByTestId("home-book").getByRole("link", { name: "Listen & read" })).toHaveAttribute("href", "/book");
@@ -73,7 +75,7 @@ test("Hindi site: translated interface at /hi, and the switch keeps the page and
   expect(await nav.getByRole("button").allInnerTexts()).toEqual(["भविष्यवाणी", "सीखें", "शोध"]);
   // Menu links stay inside /hi.
   await expect(page.getByTestId("home-book").getByRole("link", { name: "सुनें और पढ़ें" })).toHaveAttribute("href", "/hi/book");
-  await expect(page.getByTestId("hero-kp")).toHaveAttribute("href", "/hi/kp-chart");
+  await expect(page.getByTestId("hero-predict")).toHaveAttribute("href", "/hi/nakshatra-dasha");
 
   // English → Hindi on a filtered listing keeps the filters.
   await gotoReady(page, "/astrology-audios?category=planets-grahas&sort=popular");

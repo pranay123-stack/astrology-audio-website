@@ -9,6 +9,9 @@ export interface AccuracyRow {
   percent: number | null;
 }
 
+/** Fewer settled predictions than this and a percentage says nothing: show that results are being recorded instead. */
+export const MIN_ACCURACY_SAMPLE = 10;
+
 export interface Accuracy {
   overall: AccuracyRow;
   leagues: AccuracyRow[];

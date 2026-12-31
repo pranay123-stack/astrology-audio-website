@@ -808,19 +808,22 @@ test("admin edits the Rules page, the Krishna essay and the home quote, and the 
   await expect(page.getByTestId("content-message").filter({ visible: true })).toContainText("Saved");
 });
 
-test("a team's captain (name and photo) shows with the team on the home page's latest-match stage", async ({ page }) => {
+test("the home page's wheel shows today's T20 match, with a team's captain once the site knows that team", async ({ page }) => {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": "10.0.0.48" });
-  // Which match the stage shows depends on the other tests' posts, so read the team from the stage.
+  // Which match the wheel shows depends on the time of day (the ESPN recording is time-shifted), so read it from the wheel.
   await gotoReady(page, "/");
-  const stage = page.getByTestId("hero-latest").filter({ visible: true });
-  const label = (await stage.getAttribute("aria-label"))!;
-  const team = label.replace(/^Latest match reading: /, "").split(" vs ")[0];
-  await expect(stage.getByRole("img", { name: "E2E Captain" })).toHaveCount(0);
+  const stage = page.getByTestId("hero-today");
+  await expect(stage).toHaveAttribute("aria-label", /^Today's T20 prediction: .+ vs .+$/);
+  const team = (await stage.getAttribute("aria-label"))!.replace(/^Today's T20 prediction: /, "").split(" vs ")[0];
+  await expect(stage).not.toContainText("E2E Captain");
 
+  // The site learns the team (with its captain) in Admin; the wheel then shows the captain's name and photo.
   await login(page);
   await gotoReady(page, "/admin/leagues");
-  await page.getByRole("button", { name: `Edit ${team}`, exact: true }).first().click();
+  await page.getByRole("button", { name: "Add team" }).first().click();
   const editor = page.getByTestId("team-editor");
+  await editor.getByLabel("Team name").fill(team);
+  await editor.getByLabel("Short code").fill("E2E");
   await editor.getByLabel("Captain (optional)").fill("E2E Captain");
   await editor.locator('[data-testid$="-captain-photo-input"]').setInputFiles({ name: "captain.jpg", mimeType: "image/jpeg", buffer: readFileSync("tests/fixtures/wide-frame.jpg") });
   await expect(editor.locator('[data-testid$="-captain-photo-ready"]')).toBeVisible({ timeout: 30_000 });
@@ -829,7 +832,7 @@ test("a team's captain (name and photo) shows with the team on the home page's l
 
   // No networkidle wait here: link prefetches can keep the network busy for 30 s; the assertions wait instead.
   await page.goto("/");
-  const after = page.getByTestId("hero-latest").filter({ visible: true });
+  const after = page.getByTestId("hero-today");
   await expect(after).toContainText("E2E Captain");
   await expect(after.getByRole("img", { name: "E2E Captain" })).toBeVisible();
 });
