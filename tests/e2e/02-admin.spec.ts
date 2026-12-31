@@ -813,8 +813,8 @@ test("the home page's wheel shows today's T20 match, with a team's captain once 
   // Which match the wheel shows depends on the time of day (the ESPN recording is time-shifted), so read it from the wheel.
   await gotoReady(page, "/");
   const stage = page.getByTestId("hero-today");
-  await expect(stage).toHaveAttribute("aria-label", /^Today's T20 prediction: .+ vs .+$/);
-  const team = (await stage.getAttribute("aria-label"))!.replace(/^Today's T20 prediction: /, "").split(" vs ")[0];
+  await expect(stage).toHaveAttribute("aria-label", /^Today's course practice match: .+ vs .+$/);
+  const team = (await stage.getAttribute("aria-label"))!.replace(/^Today's course practice match: /, "").split(" vs ")[0];
   await expect(stage).not.toContainText("E2E Captain");
 
   // The site learns the team (with its captain) in Admin; the wheel then shows the captain's name and photo.
@@ -933,7 +933,7 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   // An administrator uses both tools without a limit.
   await login(page);
   await gotoReady(page, "/nakshatra-dasha");
-  await expect(page.getByTestId("tool-member")).toContainText("Member access");
+  await expect(page.getByTestId("tool-member")).toContainText("Course student access");
   // The administrator sees the toss, the pattern and the full Nakshatra Dasha.
   await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
   await expect(page.getByTestId("nak-toss-line")).toContainText("Northern Districts, elected to field first");

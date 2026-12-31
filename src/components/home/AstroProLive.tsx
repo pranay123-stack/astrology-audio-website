@@ -15,7 +15,7 @@ const WAYS = ["odds", "pattern"] as const;
 const PHASE_ORDER: Record<Phase, number> = { live: 0, soon: 1, ended: 2 };
 
 /**
- * Match Prediction on the home page: today's league T20 matches (the visitor's own day) with their state and,
+ * The course's live match practice on the home page: today's league T20 matches (the visitor's own day) with their state and,
  * once over, whether each recorded prediction way (default rule, pattern) passed, plus each way's
  * recorded accuracy so far.
  * Never the prediction itself: that stays inside Nakshatra Dasha.

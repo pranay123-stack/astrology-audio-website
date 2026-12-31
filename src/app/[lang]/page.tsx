@@ -81,11 +81,12 @@ export default async function HomePage() {
             </h1>
             <p className="max-w-xl text-lg text-ink/80">{t.home.intro}</p>
             <div className="flex flex-wrap gap-3">
-              <Link href={href("/nakshatra-dasha")} className="btn-gold px-6 py-3 text-base" data-testid="hero-predict">
-                <MoonStar className="h-5 w-5" aria-hidden /> {t.home.heroPredict}
+              {/* The course first: the live match practice is part of it, not a separate prediction service. */}
+              <Link href={href(learnPath(t.learn.subject))} className="btn-gold px-6 py-3 text-base" data-testid="hero-learn">
+                <GraduationCap className="h-5 w-5" aria-hidden /> {t.nav.joinCourse}
               </Link>
-              <Link href={href(learnPath(t.learn.subject))} className="btn-ghost px-6 py-3 text-base" data-testid="hero-learn">
-                <GraduationCap className="h-5 w-5" aria-hidden /> {t.nav.learn}
+              <Link href={href("/nakshatra-dasha")} className="btn-ghost px-6 py-3 text-base" data-testid="hero-predict">
+                <MoonStar className="h-5 w-5" aria-hidden /> {t.home.heroPredict}
               </Link>
             </div>
             {score.length > 0 && (
@@ -108,7 +109,7 @@ export default async function HomePage() {
       {/* Three doors, one per visitor: punters (predictions), students (learning, the course), astrologers (research). */}
       <AudienceDoors lang={lang} />
 
-      {/* Match Prediction: today's league T20 matches, their pass / fail and the recorded accuracy. */}
+      {/* Course practice: today's league T20 matches, their pass / fail and the recorded accuracy. */}
       <AstroProLive />
 
       {testimonials.items.length > 0 && (

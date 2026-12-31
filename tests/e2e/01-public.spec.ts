@@ -26,15 +26,15 @@ test("the grouped menu fits one line from laptop width up, without pushing the p
 test("home page shows the main sections and the sample-content notice", async ({ page }) => {
   await gotoReady(page, "/");
   // Cricket leads: the hero's wheel holds today's league T20 match, then three doors (one per kind of visitor),
-  // today's T20 predictions and the testimonials, the match readings, and the rest of the site below.
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Cricket Predictions & Life Astrology");
+  // today's practice matches and the testimonials, the match readings, and the rest of the site below.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Learn Cricket Astrology & KP");
   await expect(page.getByTestId("hero-today")).toHaveAttribute("href", "/nakshatra-dasha");
   // Live or still to start, depending on the time of day (the ESPN recording is time-shifted).
-  await expect(page.getByTestId("hero-today")).toContainText(/Live now|Today's T20 prediction/);
-  await expect(page.getByTestId("hero-today")).toHaveAttribute("aria-label", /^Today's T20 prediction: .+ vs .+$/);
+  await expect(page.getByTestId("hero-today")).toContainText(/Live now|Today's course practice match/);
+  await expect(page.getByTestId("hero-today")).toHaveAttribute("aria-label", /^Today's course practice match: .+ vs .+$/);
   await expect(page.getByTestId("hero-today").locator(".animate-spin")).toHaveCount(0);
   const pro = page.getByTestId("home-astro-pro");
-  await expect(pro).toContainText("Today's T20 predictions");
+  await expect(pro).toContainText("Today's practice matches");
   await expect(pro.getByTestId("home-astro-matches").or(pro.getByTestId("home-astro-none"))).toBeVisible();
   await expect(page.getByTestId("home-astro-cta")).toHaveAttribute("href", "/nakshatra-dasha");
   // Punters, students and astrologers each get a door with their pages and one main button.
@@ -42,7 +42,7 @@ test("home page shows the main sections and the sample-content notice", async ({
   await expect(page.getByTestId("door-learn-cta")).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
   await expect(page.getByTestId("door-learn-extra")).toHaveAttribute("href", "https://appastrocricket.com");
   await expect(page.getByTestId("door-research-cta")).toHaveAttribute("href", "/horoscope-research");
-  for (const d of ["predict", "learn", "research"]) await expect(page.getByTestId(`door-${d}`).locator("ul a")).toHaveCount(5);
+  for (const d of ["learn", "predict", "research"]) await expect(page.getByTestId(`door-${d}`).locator("ul a")).toHaveCount(5);
   // Testimonials sit right after the prediction section, but only render when the site has some.
   const order = await page.evaluate(() =>
     ["doors-heading", "astro-pro-heading", "testimonials-heading", "cricket-heading", "featured-heading", "mantra-heading", "about-heading"]
@@ -52,10 +52,10 @@ test("home page shows the main sections and the sample-content notice", async ({
   expect(order.every((y, i) => y > 0 && (i === 0 || y > order[i - 1])), JSON.stringify(order)).toBe(true);
   // The menu, grouped so it fits one line: one dropdown per kind of visitor, then the course portal and Contact.
   const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
-  expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Course", "Contact"]);
-  expect(await main.getByRole("button").allInnerTexts()).toEqual(["Predictions", "Learn", "Research"]);
+  expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Student login", "Contact"]);
+  expect(await main.getByRole("button").allInnerTexts()).toEqual(["Course", "Learn", "Research"]);
   await expect(main.getByTestId("menu-course")).toHaveAttribute("href", "https://appastrocricket.com");
-  // The hero's main button is today's predictions, then the course.
+  // The hero's main button is joining the course, then today's practice match (part of the course).
   await expect(page.getByTestId("hero-predict")).toHaveAttribute("href", "/nakshatra-dasha");
   await expect(page.getByTestId("hero-learn")).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
   await expect(page.getByTestId("kp-promo")).toHaveCount(0);
@@ -74,10 +74,10 @@ test("home page shows the main sections and the sample-content notice", async ({
 test("Hindi site: translated interface at /hi, and the switch keeps the page and filters", async ({ page }) => {
   await gotoReady(page, "/hi");
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("क्रिकेट भविष्यवाणी और जीवन ज्योतिष");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("क्रिकेट ज्योतिष और KP सीखें");
   const nav = page.getByRole("navigation", { name: "मुख्य" }).filter({ visible: true });
-  expect(await nav.getByRole("link").allInnerTexts()).toEqual(["होम", "कोर्स", "संपर्क"]);
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(["भविष्यवाणी", "सीखें", "शोध"]);
+  expect(await nav.getByRole("link").allInnerTexts()).toEqual(["होम", "स्टूडेंट लॉगिन", "संपर्क"]);
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(["कोर्स", "सीखें", "शोध"]);
   // Menu links stay inside /hi.
   await expect(page.getByTestId("home-book").getByRole("link", { name: "सुनें और पढ़ें" })).toHaveAttribute("href", "/hi/book");
   await expect(page.getByTestId("hero-predict")).toHaveAttribute("href", "/hi/nakshatra-dasha");
@@ -250,7 +250,7 @@ test("laptops get the grouped menu; narrower screens the Menu button and the bot
   await page.setViewportSize({ width: 1024, height: 768 });
   await gotoReady(page, "/kp-chart");
   const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
-  await expect(main.getByTestId("menu-toggle-predictions")).toHaveClass(/text-gold-soft/);
+  await expect(main.getByTestId("menu-toggle-course")).toHaveClass(/text-gold-soft/);
   await expect(page.getByTestId("bottom-bar")).toBeHidden();
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(main).toHaveCount(0);
@@ -264,7 +264,7 @@ test("mobile menu opens and navigates", async ({ page }) => {
   await gotoReady(page, "/");
   // The bottom bar: the places people go most, one tap away.
   const bar = page.getByTestId("bottom-bar");
-  await expect(bar.getByRole("link")).toHaveText(["Home", "Predictions", "KP Chart", "Learn"]);
+  await expect(bar.getByRole("link")).toHaveText(["Home", "Course", "KP Chart", "Learn"]);
   await bar.getByRole("link", { name: "KP Chart" }).click();
   await expect(page).toHaveURL(/\/kp-chart$/);
   await expect(bar.getByRole("link", { name: "KP Chart" })).toHaveAttribute("aria-current", "page");
@@ -272,7 +272,7 @@ test("mobile menu opens and navigates", async ({ page }) => {
   await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.getByTestId("mobile-learn")).toBeVisible();
   await expect(page.getByTestId("mobile-course")).toHaveAttribute("href", "https://appastrocricket.com");
-  for (const g of ["predictions", "learn", "research"]) await expect(page.getByTestId(`mobile-group-${g}`)).toBeVisible();
+  for (const g of ["course", "learn", "research"]) await expect(page.getByTestId(`mobile-group-${g}`)).toBeVisible();
   await page.locator("#mobile-menu").getByTestId("menu-item-astroCricket").click();
   await expect(page).toHaveURL(/\/astro-cricket$/);
   await expect(page.locator("#mobile-menu")).toHaveCount(0);
@@ -295,14 +295,15 @@ test("site menu: dropdowns lead to each section's pages, with their content", as
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("12 Planets & 12 Bhav");
   await expect(page.getByTestId("topic-posts").getByTestId("episode-card").first()).toBeVisible();
 
-  // The button opens a menu on touch screens too; Predictions holds the prediction tools and match pages,
+  // The button opens a menu on touch screens too; Course opens with joining it, then its match practice pages,
   // and Research also offers the Fixing matches and the KP chart.
   await page.mouse.move(0, 600);
-  await page.getByTestId("menu-toggle-predictions").click();
-  await expect(page.getByTestId("menu-panel-predictions").getByTestId(/^menu-item-/)).toHaveCount(5);
-  await expect(page.getByTestId("menu-panel-predictions").getByTestId(/^menu-item-/).first()).toHaveAttribute("href", "/nakshatra-dasha");
+  await page.getByTestId("menu-toggle-course").click();
+  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/)).toHaveCount(6);
+  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).first()).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
+  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).nth(1)).toHaveAttribute("href", "/nakshatra-dasha");
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("menu-panel-predictions")).toHaveCount(0);
+  await expect(page.getByTestId("menu-panel-course")).toHaveCount(0);
   await page.getByTestId("menu-toggle-research").click();
   await expect(page.getByTestId("menu-panel-research").getByTestId("menu-item-fixing")).toHaveAttribute("href", "/horoscope-research/fixing");
   await page.keyboard.press("Escape");

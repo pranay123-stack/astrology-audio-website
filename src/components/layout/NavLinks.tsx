@@ -87,18 +87,21 @@ function MenuLink({ node, className, onNavigate }: { node: MenuNode; className: 
     );
   }
   return (
-    <Link href={href(node.href)} className={className} onClick={onNavigate}>
+    <Link href={href(menuHref(node, t.learn.subject))} className={className} onClick={onNavigate}>
       {t.menu[node.key]}
     </Link>
   );
 }
+
+/** Where a menu item goes: "Join the course" opens the contact form with the subject in the page's language. */
+const menuHref = (node: MenuNode, subject: string) => (node.key === "joinCourse" ? learnPath(subject) : node.href);
 
 /** A page in a dropdown or the phone menu: icon, name and one line on what it holds. */
 function ItemLink({ node, onNavigate, active }: { node: MenuNode; onNavigate?: () => void; active?: boolean }) {
   const { t, href } = useI18n();
   const desc = (t.nav.desc as Partial<Record<string, string>>)[node.key];
   return (
-    <Link href={href(node.href)} onClick={onNavigate} className="group flex items-start gap-3 rounded-xl p-2 hover:bg-white/5" data-testid={`menu-item-${node.key}`}>
+    <Link href={href(menuHref(node, t.learn.subject))} onClick={onNavigate} className="group flex items-start gap-3 rounded-xl p-2 hover:bg-white/5" data-testid={`menu-item-${node.key}`}>
       <span
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
           active ? "border-gold bg-gold/25 text-gold-soft" : "border-gold/30 bg-gold/10 text-gold-soft group-hover:border-gold/60 group-hover:bg-gold/20"
@@ -159,7 +162,7 @@ function DesktopNavWithPath({ menu }: { menu: MenuNode[] }) {
 }
 
 /**
- * Home, Predictions, Learn, Research, Course, Contact: one line on any laptop. A group opens on hover,
+ * Home, Course, Learn, Research, Student login, Contact: one line on any laptop. A group opens on hover,
  * on keyboard focus, or with a tap (touch screens).
  */
 function DesktopNavInner({ pathname, menu }: { pathname: string; menu: MenuNode[] }) {
@@ -366,7 +369,7 @@ export function MobileNav({ menu }: { menu: MenuNode[] }) {
 const noSubscribe = () => () => {};
 
 /**
- * Phones and tablets: Home, Predictions, KP Chart, Learn and the menu, always one tap away. Hidden while the
+ * Phones and tablets: Home, Course (the match practice), KP Chart, Learn and the menu, always one tap away. Hidden while the
  * audio player bar is up. Drawn into <body>: inside the header, whose backdrop blur makes it the frame
  * for fixed elements, it would stick to the header instead of the bottom of the screen.
  */

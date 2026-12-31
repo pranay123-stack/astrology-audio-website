@@ -17,8 +17,8 @@ type Door = {
 };
 
 /**
- * Three doors, one per kind of visitor: punters (predictions), students (learning and the course) and
- * astrologers (research). Each lists the pages that visitor came for, so nobody has to hunt the menu.
+ * Three doors: the course (join it, free lessons), its live match practice (the three kundlis, the KP
+ * chart and the record, part of the course) and research for astrologers. Each lists the pages that visitor came for, so nobody has to hunt the menu.
  */
 export function AudienceDoors({ lang }: { lang: Locale }) {
   const t = getDict(lang);
@@ -26,19 +26,6 @@ export function AudienceDoors({ lang }: { lang: Locale }) {
   const m = t.menu;
   const l = h.doorLinks;
   const doors: Door[] = [
-    {
-      key: "predict",
-      icon: Moon,
-      cta: "/nakshatra-dasha",
-      tone: "from-emerald-500/15",
-      links: [
-        { label: m.nakshatraDasha, href: "/nakshatra-dasha" },
-        { label: m.kpChart, href: "/kp-chart" },
-        { label: m.predictionRecords, href: "/prediction-records" },
-        { label: m.latestMatches, href: "/latest-matches" },
-        { label: m.testimonials, href: "/testimonials" },
-      ],
-    },
     {
       key: "learn",
       icon: GraduationCap,
@@ -51,6 +38,19 @@ export function AudienceDoors({ lang }: { lang: Locale }) {
         { label: m.book, href: "/book" },
         { label: m.rules, href: "/rules" },
         { label: l.videos, href: "/astro-cricket" },
+      ],
+    },
+    {
+      key: "predict",
+      icon: Moon,
+      cta: "/nakshatra-dasha",
+      tone: "from-emerald-500/15",
+      links: [
+        { label: m.nakshatraDasha, href: "/nakshatra-dasha" },
+        { label: m.kpChart, href: "/kp-chart" },
+        { label: m.predictionRecords, href: "/prediction-records" },
+        { label: m.latestMatches, href: "/latest-matches" },
+        { label: m.testimonials, href: "/testimonials" },
       ],
     },
     {

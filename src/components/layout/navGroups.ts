@@ -5,6 +5,7 @@ import {
   Compass,
   Crown,
   Flower2,
+  GraduationCap,
   MessageSquareQuote,
   Moon,
   Orbit,
@@ -22,10 +23,12 @@ import type { MenuNode } from "./nav";
 type MenuKey = keyof Dict["menu"];
 
 /**
- * The header's three dropdowns, one per kind of visitor: Predictions (punters), Learn (students) and
- * Research (astrologers). Home, the Course button and Contact stay plain links around them.
+ * The header's three dropdowns: Course (the astrologer's course, with its live match practice: the
+ * three kundlis, the KP chart and the record), Learn (free lessons) and Research (astrologers). The
+ * match tools are part of the course, never a separate prediction service. Home, the Student login
+ * button and Contact stay plain links around them.
  */
-export const NAV_GROUPS = ["predictions", "learn", "research"] as const;
+export const NAV_GROUPS = ["course", "learn", "research"] as const;
 export type NavGroupKey = (typeof NAV_GROUPS)[number];
 
 /**
@@ -34,11 +37,11 @@ export type NavGroupKey = (typeof NAV_GROUPS)[number];
  * stay as they are.
  */
 const GROUP_OF: Partial<Record<MenuKey, NavGroupKey>> = {
-  nakshatraDasha: "predictions",
-  kpChart: "predictions",
-  predictionRecords: "predictions",
-  latestMatches: "predictions",
-  testimonials: "predictions",
+  nakshatraDasha: "course",
+  kpChart: "course",
+  predictionRecords: "course",
+  latestMatches: "course",
+  testimonials: "course",
   astroCricket: "learn",
   astrology: "learn",
   book: "learn",
@@ -54,6 +57,11 @@ const rank = (n: MenuNode) => {
   return i < 0 ? ORDER.length : i;
 };
 
+/** Shown first in a dropdown: the Course one opens with joining the course (the contact form, see MenuLink). */
+const LEADS: Partial<Record<NavGroupKey, MenuNode[]>> = {
+  course: [{ key: "joinCourse", href: "/contact#questionnaire" }],
+};
+
 /** Shortcuts shown in a dropdown besides its own items: astrologers also want the KP chart and the Fixing matches. */
 const SHORTCUTS: Partial<Record<NavGroupKey, MenuNode[]>> = {
   research: [
@@ -65,7 +73,7 @@ const SHORTCUTS: Partial<Record<NavGroupKey, MenuNode[]>> = {
 export type NavEntry = { kind: "link"; node: MenuNode } | { kind: "group"; key: NavGroupKey; items: MenuNode[] };
 
 /**
- * Home, Predictions, Learn, Research, Contact. A menu item not listed in GROUP_OF goes under Learn,
+ * Home, Course, Learn, Research, Contact. A menu item not listed in GROUP_OF goes under Learn,
  * so a page added to the menu later is never missing from the header.
  */
 export function groupMenu(menu: MenuNode[]): NavEntry[] {
@@ -79,6 +87,7 @@ export function groupMenu(menu: MenuNode[]): NavEntry[] {
   }
   for (const items of groups.values()) items.sort((a, b) => rank(a) - rank(b));
   for (const [g, extra] of Object.entries(SHORTCUTS) as [NavGroupKey, MenuNode[]][]) groups.get(g)!.push(...extra);
+  for (const [g, lead] of Object.entries(LEADS) as [NavGroupKey, MenuNode[]][]) groups.get(g)!.unshift(...lead);
   return [
     ...(home ? [{ kind: "link" as const, node: home }] : []),
     ...NAV_GROUPS.map((key) => ({ kind: "group" as const, key, items: groups.get(key)! })),
@@ -96,6 +105,7 @@ export function quickLinks(node: MenuNode): MenuNode[] {
 
 /** An icon for every page in the menu. */
 export const MENU_ICONS: Partial<Record<MenuKey, LucideIcon>> = {
+  joinCourse: GraduationCap,
   latestMatches: Radio,
   predictionRecords: ClipboardList,
   testimonials: MessageSquareQuote,

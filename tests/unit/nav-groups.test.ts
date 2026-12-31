@@ -7,21 +7,21 @@ describe("grouped header menu", () => {
   const menu = siteMenu({ showPremium: true, youtube: "https://youtube.com/@x" });
   const entries = groupMenu(menu);
 
-  it("is Home, then one dropdown per visitor (Predictions, Learn, Research), then Contact", () => {
-    expect(entries.map((e) => (e.kind === "link" ? e.node.key : e.key))).toEqual(["home", "predictions", "learn", "research", "contact"]);
+  it("is Home, then Course, Learn and Research dropdowns, then Contact", () => {
+    expect(entries.map((e) => (e.kind === "link" ? e.node.key : e.key))).toEqual(["home", "course", "learn", "research", "contact"]);
   });
 
-  it("holds every page of the astrologer's menu exactly once, plus Research's Fixing and KP chart shortcuts", () => {
+  it("holds every page of the astrologer's menu exactly once, plus Join the course and Research's Fixing and KP chart shortcuts", () => {
     const group = (k: string) => entries.find((e) => e.kind === "group" && e.key === k)!;
     const research = group("research");
     const shortcuts = research.kind === "group" ? research.items.slice(-2) : [];
     expect(shortcuts).toMatchObject([{ key: "fixing", href: "/horoscope-research/fixing" }, { key: "kpChart", href: "/kp-chart" }]);
-    const shown = entries.flatMap((e) => (e.kind === "link" ? [e.node.key] : e.items.filter((n) => !shortcuts.includes(n)).map((n) => n.key)));
+    const shown = entries.flatMap((e) => (e.kind === "link" ? [e.node.key] : e.items.filter((n) => !shortcuts.includes(n) && n.key !== "joinCourse").map((n) => n.key)));
     expect(shown.sort()).toEqual(menu.map((m) => m.key).sort());
     expect(new Set(shown).size).toBe(shown.length);
-    // Punters find the live predictions first.
-    expect(group("predictions")).toMatchObject({
-      items: [{ key: "nakshatraDasha" }, { key: "kpChart" }, { key: "predictionRecords" }, { key: "latestMatches" }, { key: "testimonials" }],
+    // The match tools are part of the course: Course opens with joining it, then its live match practice.
+    expect(group("course")).toMatchObject({
+      items: [{ key: "joinCourse" }, { key: "nakshatraDasha" }, { key: "kpChart" }, { key: "predictionRecords" }, { key: "latestMatches" }, { key: "testimonials" }],
     });
   });
 
