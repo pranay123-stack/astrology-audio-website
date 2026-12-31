@@ -23,7 +23,10 @@ export const en = {
     skip: "Skip to content",
     homeAria: (site: string) => `${site} — home`,
     /** The header's dropdowns: the menu items grouped so the whole menu fits on one line. */
-    groups: { matches: "Matches", learn: "Learn", research: "Research", tools: "Match Prediction" },
+    course: "Course",
+    courseLogin: "Student login",
+    joinCourse: "Join the course",
+    groups: { predictions: "Predictions", learn: "Learn", research: "Research" },
     /** One line under each page in the dropdowns, the phone menu and the home page's "Start here". */
     desc: {
       latestMatches: "Newest match readings: BBL, IPL, T20, ODI",
@@ -41,7 +44,7 @@ export const en = {
       kpChart: "The KP chart of a match start (or a birth)",
       nakshatraDasha: "Live T20 predictions, 10 minutes after the toss",
     },
-    bottomMatches: "Matches",
+    bottomMatches: "Predictions",
     bottomChart: "KP Chart",
     bottomLearn: "Learn",
     quickNav: "Quick links",
@@ -145,6 +148,21 @@ export const en = {
     cricketEyebrow: "Astro Cricket",
     cricketTitle: "Cricket Astrology",
     cricketUpcoming: "Astrological readings for upcoming BBL matches.",
+    doorsEyebrow: "Start here",
+    doorsTitle: "What are you looking for?",
+    doorsDesc: "Pick your path: everything for you is in one place.",
+    doors: {
+      predict: { who: "For punters", title: "Match Predictions", body: "Today's live T20 predictions, the match chart and the full pass / fail record.", cta: "See today's predictions" },
+      learn: { who: "For students", title: "Learn Cricket Astrology", body: "From the grahas and bhavas to reading a match: free lessons, the book and the full course.", cta: "Join the course" },
+      research: { who: "For astrologers", title: "Research & Kundlis", body: "Match and player kundlis with real match data, KP research and the Fixing matches.", cta: "Open research" },
+    },
+    doorLinks: {
+      lessons: "Free course lessons",
+      planets: "Grahas & bhavas",
+      videos: "Videos & podcast",
+      players: "Player kundlis",
+      kpResearch: "KP research",
+    },
     proEyebrow: "Match Prediction · Live T20",
     proTitle: "Today's T20 predictions",
     proBody: "Nakshatra Dasha gives a prediction for every league T20 match, 10 minutes after the toss. Every call is recorded and marked pass or fail after the match.",

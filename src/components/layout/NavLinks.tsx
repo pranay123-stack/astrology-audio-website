@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Compass, ExternalLink, GraduationCap, House, Languages, Menu, Radio, X } from "lucide-react";
+import { ChevronDown, Compass, ExternalLink, GraduationCap, House, Languages, Menu, Moon, X } from "lucide-react";
 import { useAudioPlayer } from "@/components/audio/AudioPlayerProvider";
 import { localePath, splitLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 import { AccountMenuItems } from "./AccountButton";
-import { learnPath, type MenuNode } from "./nav";
+import { COURSE_URL, learnPath, type MenuNode } from "./nav";
 import { groupMenu, menuIcon, quickLinks, type NavEntry } from "./navGroups";
 
 /** `pathname` is the public URL (possibly /hi/...); `href` is language-free. */
@@ -159,7 +159,7 @@ function DesktopNavWithPath({ menu }: { menu: MenuNode[] }) {
 }
 
 /**
- * Home, Matches, Learn, Research, Match Prediction, Contact: one line on any laptop. A group opens on hover,
+ * Home, Predictions, Learn, Research, Course, Contact: one line on any laptop. A group opens on hover,
  * on keyboard focus, or with a tap (touch screens).
  */
 function DesktopNavInner({ pathname, menu }: { pathname: string; menu: MenuNode[] }) {
@@ -201,11 +201,27 @@ function DesktopNavInner({ pathname, menu }: { pathname: string; menu: MenuNode[
       <ul className="flex items-center justify-center gap-1">
         {groupMenu(menu).map((entry) => {
           if (entry.kind === "link") {
-            return (
+            const link = (
               <li key={entry.node.key}>
                 <MenuLink node={entry.node} className={top(isCurrent(pathname, entry.node))} />
               </li>
             );
+            if (entry.node.key !== "contact") return link;
+            // The course portal, set apart in gold just before Contact.
+            return [
+              <li key="course">
+                <a
+                  href={COURSE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-3.5 py-2 text-[15px] font-semibold whitespace-nowrap text-gold-soft transition hover:bg-gold hover:text-night"
+                  data-testid="menu-course"
+                >
+                  <GraduationCap className="h-4 w-4" aria-hidden /> {t.nav.course}
+                </a>
+              </li>,
+              link,
+            ];
           }
           const isOpen = open === entry.key;
           return (
@@ -315,9 +331,14 @@ export function MobileNav({ menu }: { menu: MenuNode[] }) {
           className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-line bg-night pb-20 shadow-2xl"
         >
           <div className="container-page space-y-5 py-4">
-            <Link href={href(learnPath(t.learn.subject))} className="btn-gold w-full justify-center" data-testid="mobile-learn">
-              <GraduationCap className="h-4 w-4" aria-hidden /> {t.nav.learn}
-            </Link>
+            <div className="grid grid-cols-2 gap-2">
+              <Link href={href(learnPath(t.learn.subject))} className="btn-gold justify-center" data-testid="mobile-learn">
+                <GraduationCap className="h-4 w-4" aria-hidden /> {t.nav.joinCourse}
+              </Link>
+              <a href={COURSE_URL} target="_blank" rel="noopener noreferrer" className="btn-ghost justify-center" data-testid="mobile-course">
+                <ExternalLink className="h-4 w-4" aria-hidden /> {t.nav.courseLogin}
+              </a>
+            </div>
             {groupMenu(menu).map((entry) =>
               entry.kind === "link" ? null : (
                 <section key={entry.key} aria-labelledby={`mobile-group-${entry.key}`} data-testid={`mobile-group-${entry.key}`}>
@@ -345,7 +366,7 @@ export function MobileNav({ menu }: { menu: MenuNode[] }) {
 const noSubscribe = () => () => {};
 
 /**
- * Phones and tablets: Home, Matches, KP Chart, Learn and the menu, always one tap away. Hidden while the
+ * Phones and tablets: Home, Predictions, KP Chart, Learn and the menu, always one tap away. Hidden while the
  * audio player bar is up. Drawn into <body>: inside the header, whose backdrop blur makes it the frame
  * for fixed elements, it would stick to the header instead of the bottom of the screen.
  */
@@ -357,7 +378,7 @@ function BottomBar({ pathname, menuOpen, onMenu }: { pathname: string; menuOpen:
   if (track || !mounted) return null;
   const items = [
     { node: { key: "home", href: "/" } as MenuNode, label: t.menu.home, icon: House },
-    { node: { key: "latestMatches", href: "/latest-matches" } as MenuNode, label: t.nav.bottomMatches, icon: Radio },
+    { node: { key: "nakshatraDasha", href: "/nakshatra-dasha" } as MenuNode, label: t.nav.bottomMatches, icon: Moon },
     { node: { key: "kpChart", href: "/kp-chart" } as MenuNode, label: t.nav.bottomChart, icon: Compass },
     { node: { key: "contact", href: learnPath(t.learn.subject) } as MenuNode, label: t.nav.bottomLearn, icon: GraduationCap },
   ];

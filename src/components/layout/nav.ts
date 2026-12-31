@@ -128,6 +128,9 @@ export function siteMenu({ showPremium, youtube }: { showPremium: boolean; youtu
   return menu;
 }
 
+/** The astrologer's private course portal (students sign in there; new students join through the contact form). */
+export const COURSE_URL = "https://appastrocricket.com";
+
 /**
  * "Learn Cricket Astrology": the contact page with the subject filled in, scrolled to the
  * questionnaire (the Google Form) when one is set up. `subject` is the localised subject line.

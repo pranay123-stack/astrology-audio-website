@@ -7,7 +7,7 @@ import { MatchCard } from "@/components/episodes/MatchCard";
 import { MediaAction } from "@/components/episodes/MediaAction";
 import { HeroMatchStage } from "@/components/home/HeroMatchStage";
 import { AstroProLive } from "@/components/home/AstroProLive";
-import { StartHere } from "@/components/home/StartHere";
+import { AudienceDoors } from "@/components/home/AudienceDoors";
 import { TestimonialCard } from "@/components/home/TestimonialCard";
 import { ReelsStrip } from "@/components/episodes/ReelsStrip";
 import { learnPath } from "@/components/layout/nav";
@@ -30,10 +30,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Home page, top to bottom: quotes, hero (with a scoreboard and the latest match reading), Match Prediction
- * (today's T20 matches and the prediction record), "Start here" tiles for every main section, cricket predictions, the latest
- * posts (one featured), the KP chart and the book, the daily mantra, testimonials and reels when there
- * are any, and the astrologer. Cricket comes first: it is what the site is known for.
+ * Home page, top to bottom: quotes, hero (with a scoreboard and the latest match reading), three doors
+ * (predictions for punters, learning and the course for students, research for astrologers), today's
+ * T20 predictions with the recorded accuracy, cricket readings, the latest posts (one featured), the KP
+ * chart and the book, the daily mantra, testimonials and reels when there are any, and the astrologer.
  */
 export default async function HomePage() {
   const lang = await getLang();
@@ -144,10 +144,11 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Three doors, one per visitor: punters (predictions), students (learning, the course), astrologers (research). */}
+      <AudienceDoors lang={lang} />
+
       {/* Match Prediction: today's league T20 matches, their pass / fail and the recorded accuracy. */}
       <AstroProLive />
-
-      <StartHere lang={lang} />
 
       {/* Cricket predictions: match readings when there are any, otherwise the guide */}
       <section className="relative py-16" aria-labelledby="cricket-heading">

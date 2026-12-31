@@ -21,39 +21,51 @@ import type { MenuNode } from "./nav";
 
 type MenuKey = keyof Dict["menu"];
 
-/** The header's four dropdowns; Home and Contact stay plain links either side of them. */
-export const NAV_GROUPS = ["matches", "learn", "research", "tools"] as const;
+/**
+ * The header's three dropdowns, one per kind of visitor: Predictions (punters), Learn (students) and
+ * Research (astrologers). Home, the Course button and Contact stay plain links around them.
+ */
+export const NAV_GROUPS = ["predictions", "learn", "research"] as const;
 export type NavGroupKey = (typeof NAV_GROUPS)[number];
 
 /**
- * Which menu item goes in which dropdown. The menu itself (siteMenu) keeps the astrologer's 15 items in
- * his order; the header only groups them, so Admin, the footer and every page link stay as they are.
+ * Which menu item goes in which dropdown, in the order shown there. The menu itself (siteMenu) keeps the
+ * astrologer's items in his order; the header only groups them, so Admin, the footer and every page link
+ * stay as they are.
  */
 const GROUP_OF: Partial<Record<MenuKey, NavGroupKey>> = {
-  latestMatches: "matches",
-  predictionRecords: "matches",
-  testimonials: "matches",
-  astrology: "learn",
+  nakshatraDasha: "predictions",
+  kpChart: "predictions",
+  predictionRecords: "predictions",
+  latestMatches: "predictions",
+  testimonials: "predictions",
   astroCricket: "learn",
+  astrology: "learn",
   book: "learn",
   rules: "learn",
   premium: "learn",
   krishna: "learn",
   research: "research",
   futureResearch: "research",
-  kpChart: "tools",
-  nakshatraDasha: "tools",
+};
+const ORDER = Object.keys(GROUP_OF);
+const rank = (n: MenuNode) => {
+  const i = ORDER.indexOf(n.key);
+  return i < 0 ? ORDER.length : i;
 };
 
-/** Shortcuts shown in a dropdown besides its own items: Fixing (under Horoscope Research) is also a match page. */
+/** Shortcuts shown in a dropdown besides its own items: astrologers also want the KP chart and the Fixing matches. */
 const SHORTCUTS: Partial<Record<NavGroupKey, MenuNode[]>> = {
-  matches: [{ key: "fixing", href: "/horoscope-research/fixing" }],
+  research: [
+    { key: "fixing", href: "/horoscope-research/fixing" },
+    { key: "kpChart", href: "/kp-chart" },
+  ],
 };
 
 export type NavEntry = { kind: "link"; node: MenuNode } | { kind: "group"; key: NavGroupKey; items: MenuNode[] };
 
 /**
- * Home, Matches, Learn, Research, Match Prediction, Contact. A menu item not listed in GROUP_OF goes under Learn,
+ * Home, Predictions, Learn, Research, Contact. A menu item not listed in GROUP_OF goes under Learn,
  * so a page added to the menu later is never missing from the header.
  */
 export function groupMenu(menu: MenuNode[]): NavEntry[] {
@@ -65,6 +77,7 @@ export function groupMenu(menu: MenuNode[]): NavEntry[] {
     else if (node.key === "contact") contact = node;
     else groups.get(GROUP_OF[node.key] ?? "learn")!.push(node);
   }
+  for (const items of groups.values()) items.sort((a, b) => rank(a) - rank(b));
   for (const [g, extra] of Object.entries(SHORTCUTS) as [NavGroupKey, MenuNode[]][]) groups.get(g)!.push(...extra);
   return [
     ...(home ? [{ kind: "link" as const, node: home }] : []),

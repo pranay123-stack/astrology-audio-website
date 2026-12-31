@@ -7,17 +7,22 @@ describe("grouped header menu", () => {
   const menu = siteMenu({ showPremium: true, youtube: "https://youtube.com/@x" });
   const entries = groupMenu(menu);
 
-  it("is Home, Matches, Learn, Research, Match Prediction, Contact", () => {
-    expect(entries.map((e) => (e.kind === "link" ? e.node.key : e.key))).toEqual(["home", "matches", "learn", "research", "tools", "contact"]);
+  it("is Home, then one dropdown per visitor (Predictions, Learn, Research), then Contact", () => {
+    expect(entries.map((e) => (e.kind === "link" ? e.node.key : e.key))).toEqual(["home", "predictions", "learn", "research", "contact"]);
   });
 
-  it("holds every page of the astrologer's menu exactly once (plus the Fixing shortcut)", () => {
-    const shown = entries.flatMap((e) => (e.kind === "link" ? [e.node.key] : e.items.map((n) => n.key)));
-    expect(shown.filter((k) => k !== "fixing").sort()).toEqual(menu.map((m) => m.key).sort());
-    expect(new Set(shown).size).toBe(shown.length);
+  it("holds every page of the astrologer's menu exactly once, plus Research's Fixing and KP chart shortcuts", () => {
     const group = (k: string) => entries.find((e) => e.kind === "group" && e.key === k)!;
-    expect(group("matches")).toMatchObject({ items: [{ key: "latestMatches" }, { key: "predictionRecords" }, { key: "testimonials" }, { key: "fixing", href: "/horoscope-research/fixing" }] });
-    expect(group("tools")).toMatchObject({ items: [{ key: "kpChart" }, { key: "nakshatraDasha" }] });
+    const research = group("research");
+    const shortcuts = research.kind === "group" ? research.items.slice(-2) : [];
+    expect(shortcuts).toMatchObject([{ key: "fixing", href: "/horoscope-research/fixing" }, { key: "kpChart", href: "/kp-chart" }]);
+    const shown = entries.flatMap((e) => (e.kind === "link" ? [e.node.key] : e.items.filter((n) => !shortcuts.includes(n)).map((n) => n.key)));
+    expect(shown.sort()).toEqual(menu.map((m) => m.key).sort());
+    expect(new Set(shown).size).toBe(shown.length);
+    // Punters find the live predictions first.
+    expect(group("predictions")).toMatchObject({
+      items: [{ key: "nakshatraDasha" }, { key: "kpChart" }, { key: "predictionRecords" }, { key: "latestMatches" }, { key: "testimonials" }],
+    });
   });
 
   it("puts a menu item it does not know under Learn, so nothing goes missing", () => {
