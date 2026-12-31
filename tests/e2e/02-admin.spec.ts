@@ -883,11 +883,11 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
   await expect(page.getByTestId("nak-result")).toBeVisible();
   await expect(page.getByTestId("nak-teams")).toContainText("Northern Districts");
-  // Three ways to predict it. 1: the match kundli, a link to the KP chart of the match start.
+  // Three kundlis. 1st: the match chart, a link to the KP chart of the match start.
   await expect(page.getByTestId("nak-kundli")).toHaveAttribute("href", /^\/kp-chart\?match=Northern%20Districts%20vs%20Central%20Districts&at=\d+$/);
-  // 2: the default rule needs the odds; the e2e site has no odds key, so it says so.
+  // 2nd Kundli (the odds rule) needs the odds; the e2e site has no odds key, so it says so.
   await expect(page.getByTestId("nak-way-rule").getByTestId("nak-no-pick")).toContainText("No match-winner odds");
-  // 3: the pattern (open: ESPN shows the match live). With a pattern for the time it names a team
+  // 3rd Kundli (the astrologer's pattern; open: ESPN shows the match live). With a pattern for the time it names a team
   // at 65% / 35%; otherwise it says there is none (the recording is time-shifted, so either).
   const pattern = page.getByTestId("nak-way-pattern");
   await expect(pattern.getByTestId("nak-pat-pick").or(pattern.getByTestId("nak-pattern-note"))).toBeVisible();
@@ -895,7 +895,7 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
     await expect(pattern.getByTestId("nak-pat-pick-percent")).toHaveText("65%");
     await expect(pattern.getByTestId("nak-pat-other-percent")).toHaveText("35%");
   } else {
-    await expect(pattern.getByTestId("nak-pattern-note")).toContainText(/No pattern|toss/);
+    await expect(pattern.getByTestId("nak-pattern-note")).toContainText(/no reading|toss/);
   }
   // Never the dasha, the pattern itself, the toss or the odds.
   await expect(page.getByTestId("nak-toss-line")).toHaveCount(0);

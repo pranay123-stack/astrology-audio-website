@@ -624,10 +624,9 @@ function ResultCard({
       </p>
     </div>
   );
-  const head = (num: number, icon: React.ReactNode, title: string, whenText: string, body: string) => (
+  const head = (icon: React.ReactNode, title: string, whenText: string, body: string) => (
     <div className="space-y-1 p-5 pb-3 sm:px-6">
       <p className="flex flex-wrap items-center gap-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold/15 text-sm font-bold text-gold-soft">{num}</span>
         <span className="flex items-center gap-1.5 text-base font-semibold">{icon} {title}</span>
         <span className="chip bg-white/10 text-xs"><Clock className="h-3 w-3" aria-hidden /> {whenText}</span>
       </p>
@@ -663,7 +662,7 @@ function ResultCard({
       </div>
 
       <div className="border-b border-line" data-testid="nak-way-kundli">
-        {head(1, <Compass className="h-4 w-4 text-gold-soft" aria-hidden />, w.kundliTitle, w.kundliWhen, w.kundliBody)}
+        {head(<Compass className="h-4 w-4 text-gold-soft" aria-hidden />, w.kundliTitle, w.kundliWhen, w.kundliBody)}
         <div className="px-5 pb-5 sm:px-6">
           <Link href={kundliHref} className="btn-gold" data-testid="nak-kundli">
             <Compass className="h-4 w-4" aria-hidden /> {w.kundliButton}
@@ -672,7 +671,7 @@ function ResultCard({
       </div>
 
       <div className="border-b border-line" data-testid="nak-way-rule">
-        {head(2, <ScrollText className="h-4 w-4 text-gold-soft" aria-hidden />, w.ruleTitle, w.ruleWhen, w.ruleBody)}
+        {head(<ScrollText className="h-4 w-4 text-gold-soft" aria-hidden />, w.ruleTitle, w.ruleWhen, w.ruleBody)}
         {rule.status === "pick" ? (
           <div className="grid gap-px bg-line sm:grid-cols-2">
             {box(rule.team, true, "nak")}
@@ -684,7 +683,7 @@ function ResultCard({
       </div>
 
       <div data-testid="nak-way-pattern" data-status={pattern.status}>
-        {head(3, <Sparkles className="h-4 w-4 text-gold-soft" aria-hidden />, w.patternTitle, w.patternWhen, w.patternBody)}
+        {head(<Sparkles className="h-4 w-4 text-gold-soft" aria-hidden />, w.patternTitle, w.patternWhen, w.patternBody)}
         {pattern.status === "pick" ? (
           <div className="grid gap-px bg-line sm:grid-cols-2">
             {box(pattern.team, true, "nak-pat")}
