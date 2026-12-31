@@ -43,6 +43,14 @@ const nextConfig: NextConfig = {
     // Next.js refuses to optimise images from private IPs unless allowed (local Supabase runs on 127.0.0.1).
     dangerouslyAllowLocalIP: !!supabaseHost && ["127.0.0.1", "localhost"].includes(supabaseHost.hostname),
   },
+  // Latest Matches became Matches (every match on its own page); old links keep working.
+  async redirects() {
+    return ["", "/hi"].flatMap((prefix) => [
+      { source: `${prefix}/latest-matches`, destination: `${prefix}/matches`, permanent: true },
+      { source: `${prefix}/latest-matches/t20`, destination: `${prefix}/matches/t20i`, permanent: true },
+      { source: `${prefix}/latest-matches/:series(bbl|ipl|odi)`, destination: `${prefix}/matches/:series`, permanent: true },
+    ]);
+  },
   async headers() {
     return [
       {

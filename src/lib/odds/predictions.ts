@@ -160,3 +160,19 @@ export async function settledBetween(fromMs: number, toMs: number): Promise<Pred
   }
   return (data as Row[]).map(fromRow);
 }
+
+/** Every record (settled or not) of matches that started in this span, for the match pages; they show a pick only once settled. */
+export async function predictionsBetween(fromMs: number, toMs: number): Promise<PredictionRecord[]> {
+  if (!enabled()) return [];
+  const { data, error } = await createServiceClient()
+    .from("match_prediction")
+    .select(COLUMNS)
+    .gte("start_at", new Date(fromMs).toISOString())
+    .lt("start_at", new Date(toMs).toISOString())
+    .limit(5000);
+  if (error) {
+    console.error("match_prediction read failed", error.message);
+    return [];
+  }
+  return (data as Row[]).map(fromRow);
+}

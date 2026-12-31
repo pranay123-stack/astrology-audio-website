@@ -44,7 +44,7 @@ describe("admin follows the website menu", () => {
     expect(siteMenu({ showPremium: false }).some((m) => m.key === "fixing")).toBe(false);
   });
 
-  it("Latest Matches has a men's and a women's place for BBL, IPL, T20 and ODI, each its own competition", () => {
+  it("Matches has a men's and a women's place for BBL, IPL, T20 and ODI, each its own competition and page", () => {
     const all = ADMIN_SECTIONS.find((s) => s.key === "latestMatches")!.slots;
     expect(all.map((s) => s.id)).toEqual([...["bbl", "ipl", "t20", "odi"].flatMap((id) => [`latest-${id}-men`, `latest-${id}-women`]), "course-teaching"]);
     // Course Teaching: lessons in posting order, any competition (chosen on the form).
@@ -57,15 +57,16 @@ describe("admin follows the website menu", () => {
       expect(known, slot.id).toContain(slot.add.competition);
       expect(slot.query).toMatchObject({ categorySlug: "latest-matches", competitionSlug: slot.add.competition });
     }
-    const latest = siteMenu({ showPremium: false }).find((m) => m.key === "latestMatches")!.children!;
-    expect(latest[1]).toMatchObject({ key: "courseTeaching", href: "/latest-matches#course-teaching" });
-    const cricket = latest[0];
-    expect(cricket.key).toBe("matches");
-    expect(cricket.children!.map((c) => [c.key, c.children!.map((g) => g.href)])).toEqual([
-      ["seriesBbl", ["/latest-matches/bbl#bbl-men", "/latest-matches/bbl#bbl-women"]],
-      ["ipl", ["/latest-matches/ipl#ipl-men", "/latest-matches/ipl#ipl-women"]],
-      ["seriesT20", ["/latest-matches/t20#t20-men", "/latest-matches/t20#t20-women"]],
-      ["seriesOdi", ["/latest-matches/odi#odi-men", "/latest-matches/odi#odi-women"]],
+    // Each men's and women's place opens its own Matches page (e.g. /matches/wbbl).
+    expect(slots.map((s) => s.page)).toEqual(["bbl", "wbbl", "ipl", "wpl", "t20i", "wt20i", "odi", "wodi"].map((c) => `/matches/${c}`));
+    const latest = siteMenu({ showPremium: false }).find((m) => m.key === "latestMatches")!;
+    expect(latest.href).toBe("/matches");
+    expect(latest.children!.at(-1)).toMatchObject({ key: "courseTeaching", href: "/matches#course-teaching" });
+    // Matches › T20 League (IPL, BBL, WPL, WBBL), T20 International (Men, Women), ODI (Men, Women).
+    expect(latest.children!.slice(0, 3).map((c) => [c.key, c.href, c.children!.map((g) => [g.key, g.href])])).toEqual([
+      ["t20League", "/matches#t20-league", [["ipl", "/matches/ipl"], ["seriesBbl", "/matches/bbl"], ["wpl", "/matches/wpl"], ["wbbl", "/matches/wbbl"]]],
+      ["t20International", "/matches#t20-international", [["men", "/matches/t20i"], ["women", "/matches/wt20i"]]],
+      ["seriesOdi", "/matches#odi", [["men", "/matches/odi"], ["women", "/matches/wodi"]]],
     ]);
   });
 

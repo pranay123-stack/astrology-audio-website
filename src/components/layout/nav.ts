@@ -1,4 +1,5 @@
 import type { Dict } from "@/lib/i18n";
+import { LEAGUES, MATCH_GROUPS } from "@/lib/match-hub";
 import { CRICKET_SERIES, SERIES_GENDERS } from "@/lib/topics";
 
 /** One menu entry: paths are language-free (`external` links are absolute); labels come from the dictionary. */
@@ -20,7 +21,18 @@ const seriesMenu = (page: string): MenuNode[] =>
   }));
 
 /**
- * The site menu, as the astrologer laid it out: Home, Latest Matches, Astrology, Astro Cricket, Book, Horoscope
+ * Matches: T20 League (IPL, BBL, WPL, WBBL), T20 International (Men, Women) and ODI (Men, Women),
+ * each league or side on its own page (e.g. /matches/ipl) listing its matches, each match on its own page.
+ */
+const matchesMenu = (): MenuNode[] =>
+  MATCH_GROUPS.map((g) => ({
+    key: g.key,
+    href: `/matches#${g.id}`,
+    children: g.leagues.map((league) => ({ key: LEAGUES[league].key, href: `/matches/${league}` })),
+  }));
+
+/**
+ * The site menu, as the astrologer laid it out: Home, Matches, Astrology, Astro Cricket, Book, Horoscope
  * Research, KP Chart Match Prediction, Contact, Rules, Prediction Records, Testimonials, Future Research Topics, Krishna
  * Consciousness. Premium appears only while a premium post is published, so visitors never land
  * on an empty page; YouTube only when the channel link is set.
@@ -30,11 +42,9 @@ export function siteMenu({ showPremium, youtube }: { showPremium: boolean; youtu
     { key: "home", href: "/" },
     {
       key: "latestMatches",
-      href: "/latest-matches",
-      children: [
-        { key: "matches", href: "/latest-matches#cricket", children: seriesMenu("/latest-matches") },
-        { key: "courseTeaching", href: "/latest-matches#course-teaching" },
-      ],
+      href: "/matches",
+      also: ["/latest-matches"],
+      children: [...matchesMenu(), { key: "courseTeaching", href: "/matches#course-teaching" }],
     },
     {
       key: "astrology",

@@ -10,7 +10,7 @@ import { localePath, splitLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 import { AccountMenuItems } from "./AccountButton";
 import { COURSE_URL, learnPath, type MenuNode } from "./nav";
-import { groupMenu, menuIcon, quickLinks, type NavEntry } from "./navGroups";
+import { groupMenu, menuIcon, quickLinks, quickLinksNested, type NavEntry } from "./navGroups";
 
 /** `pathname` is the public URL (possibly /hi/...); `href` is language-free. */
 function isActive(pathname: string, href: string) {
@@ -121,15 +121,25 @@ function ItemLink({ node, onNavigate, active }: { node: MenuNode; onNavigate?: (
 function QuickLinks({ node, onNavigate }: { node: MenuNode; onNavigate?: () => void }) {
   const links = quickLinks(node);
   if (!links.length) return null;
+  const pill = "inline-flex items-center rounded-full border border-line bg-white/5 px-2.5 py-1 text-xs font-medium text-ink/85 hover:border-gold/50 hover:text-gold-soft";
+  if (quickLinksNested(node))
+    return (
+      <ul className="mt-1 ml-[3.25rem] space-y-1.5">
+        {links.map((c) => (
+          <li key={c.key + c.href} className="flex flex-wrap items-center gap-1.5" data-testid={`quick-group-${c.key}`}>
+            <MenuLink node={c} onNavigate={onNavigate} className={c.children?.length ? "mr-0.5 text-xs font-semibold text-gold-soft hover:underline" : pill} />
+            {c.children?.map((g) => (
+              <MenuLink key={g.key + g.href} node={g} onNavigate={onNavigate} className={pill} />
+            ))}
+          </li>
+        ))}
+      </ul>
+    );
   return (
     <ul className="mt-1 ml-[3.25rem] flex flex-wrap gap-1.5">
       {links.map((c) => (
         <li key={c.key + c.href}>
-          <MenuLink
-            node={c}
-            onNavigate={onNavigate}
-            className="inline-flex items-center rounded-full border border-line bg-white/5 px-2.5 py-1 text-xs font-medium text-ink/85 hover:border-gold/50 hover:text-gold-soft"
-          />
+          <MenuLink node={c} onNavigate={onNavigate} className={pill} />
         </li>
       ))}
     </ul>

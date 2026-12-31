@@ -301,7 +301,12 @@ test("site menu: dropdowns lead to each section's pages, with their content", as
   await page.getByTestId("menu-toggle-course").click();
   await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/)).toHaveCount(6);
   await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).first()).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
-  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).nth(1)).toHaveAttribute("href", "/nakshatra-dasha");
+  // Then Matches, with every league one tap away: T20 League (IPL, BBL, WPL, WBBL), T20 International and ODI (Men, Women).
+  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).nth(1)).toHaveAttribute("href", "/matches");
+  await expect(page.getByTestId("menu-panel-course").getByTestId("quick-group-t20League").getByRole("link")).toHaveText(["T20 League", "IPL", "BBL", "WPL", "WBBL"]);
+  await expect(page.getByTestId("menu-panel-course").getByTestId("quick-group-t20International").getByRole("link")).toHaveText(["T20 International", "Men", "Women"]);
+  await expect(page.getByTestId("menu-panel-course").getByTestId("quick-group-seriesOdi").locator('a[href="/matches/wodi"]')).toHaveText("Women");
+  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).nth(2)).toHaveAttribute("href", "/nakshatra-dasha");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("menu-panel-course")).toHaveCount(0);
   await page.getByTestId("menu-toggle-research").click();

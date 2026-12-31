@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BookOpen, CalendarClock, CalendarDays, ChevronLeft, Clock, Languages, Lock, Mail, MapPin } from "lucide-react";
+import { BookOpen, CalendarClock, CalendarDays, ChevronLeft, Clock, Languages, Lock, Mail, MapPin, Radio } from "lucide-react";
 import { EpisodePlayer } from "@/components/audio/EpisodePlayer";
 import { AccessBadge, CategoryChip, DemoBadge, LanguageBadge } from "@/components/ui/Badges";
 import { CricketDisclaimer } from "@/components/ui/Disclaimer";
@@ -10,6 +10,7 @@ import { siteConfig } from "@/lib/config";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { episodeHref, hasAudio, hasDriveAudio, hasVideo, isLockedForVisitors, lengthLabel, posterUrl, premiumContactHref, toTrack } from "@/lib/episodes";
 import { getDict, localePath, localizeEpisode, type LocalizedEpisode } from "@/lib/i18n";
+import { postMatchHref } from "@/lib/match-hub";
 import { getEpisodeBySlug, getEpisodes, getRedirectSlug } from "@/lib/queries";
 import { alternatesFor } from "@/lib/seo";
 import type { EpisodeListing, Locale, Section } from "@/lib/types";
@@ -91,6 +92,7 @@ export async function EpisodeDetail({ slug, section, lang }: { slug: string; sec
   const cover = posterUrl(episode);
   const backHref = localePath(lang, section === "cricket" ? "/cricket-astrology" : "/astrology-audios");
   const match = episode.match;
+  const matchPage = postMatchHref(raw);
   const paragraphs = episode.description.split(/\n{2,}/).filter(Boolean);
 
   return (
@@ -176,6 +178,11 @@ export async function EpisodeDetail({ slug, section, lang }: { slug: string; sec
                   </div>
                 )}
               </dl>
+              {matchPage && (
+                <Link href={localePath(lang, matchPage)} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-gold-soft hover:underline" data-testid="episode-match-page">
+                  <Radio className="h-4 w-4" aria-hidden /> {t.topics.latestMatches.allAbout} →
+                </Link>
+              )}
             </section>
           )}
 

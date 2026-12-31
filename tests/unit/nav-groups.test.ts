@@ -21,7 +21,7 @@ describe("grouped header menu", () => {
     expect(new Set(shown).size).toBe(shown.length);
     // The match tools are part of the course: Course opens with joining it, then its live match practice.
     expect(group("course")).toMatchObject({
-      items: [{ key: "joinCourse" }, { key: "nakshatraDasha" }, { key: "kpChart" }, { key: "predictionRecords" }, { key: "latestMatches" }, { key: "testimonials" }],
+      items: [{ key: "joinCourse" }, { key: "latestMatches" }, { key: "nakshatraDasha" }, { key: "kpChart" }, { key: "predictionRecords" }, { key: "testimonials" }],
     });
   });
 
@@ -43,6 +43,6 @@ describe("grouped header menu", () => {
 
   it("offers a page's competitions as quick links instead of a 'Cricket Matches' level", () => {
     const latest = menu.find((m) => m.key === "latestMatches")!;
-    expect(quickLinks(latest).map((n) => n.href)).toEqual(["/latest-matches/bbl", "/latest-matches/ipl", "/latest-matches/t20", "/latest-matches/odi", "/latest-matches#course-teaching"]);
+    expect(quickLinks(latest).map((n) => n.href)).toEqual(["/matches#t20-league", "/matches#t20-international", "/matches#odi", "/matches#course-teaching"]);
   });
 });

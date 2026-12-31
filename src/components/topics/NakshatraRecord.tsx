@@ -148,7 +148,7 @@ export async function NakshatraRecord({ lang }: { lang: Locale }) {
   );
 }
 
-function ResultChip({ result, labels }: { result: PredictionRecord["result"]; labels: { pass: string; fail: string; none: string } }) {
+export function ResultChip({ result, labels }: { result: PredictionRecord["result"]; labels: { pass: string; fail: string; none: string } }) {
   const chip = "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap";
   if (result === "pass")
     return (

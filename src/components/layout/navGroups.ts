@@ -23,8 +23,8 @@ import type { MenuNode } from "./nav";
 type MenuKey = keyof Dict["menu"];
 
 /**
- * The header's three dropdowns: Course (the astrologer's course, with its live match practice: the
- * three kundlis, the KP chart and the record), Learn (free lessons) and Research (astrologers). The
+ * The header's three dropdowns: Course (the astrologer's course, with its Matches, every match in one
+ * place, and its live match practice: the three kundlis, the KP chart and the record), Learn (free lessons) and Research (astrologers). The
  * match tools are part of the course, never a separate prediction service. Home, the Student login
  * button and Contact stay plain links around them.
  */
@@ -37,10 +37,10 @@ export type NavGroupKey = (typeof NAV_GROUPS)[number];
  * stay as they are.
  */
 const GROUP_OF: Partial<Record<MenuKey, NavGroupKey>> = {
+  latestMatches: "course",
   nakshatraDasha: "course",
   kpChart: "course",
   predictionRecords: "course",
-  latestMatches: "course",
   testimonials: "course",
   astroCricket: "learn",
   astrology: "learn",
@@ -97,11 +97,18 @@ export function groupMenu(menu: MenuNode[]): NavEntry[] {
 
 /**
  * Quick links under an item: its sub-pages, with a "Cricket Matches" level replaced by its competitions
- * (BBL, IPL, T20, ODI), which is what a visitor is looking for.
+ * (BBL, IPL, T20, ODI), which is what a visitor is looking for. (Matches already lists T20 League,
+ * T20 International and ODI directly.)
  */
 export function quickLinks(node: MenuNode): MenuNode[] {
   return (node.children ?? []).flatMap((c) => (c.key === "matches" && c.children ? c.children : [c]));
 }
+
+/**
+ * Whether a page's quick links show their own sub-links too: Matches does (T20 League: IPL, BBL,
+ * WPL, WBBL · T20 International: Men, Women · ODI: Men, Women), so each league is one tap away.
+ */
+export const quickLinksNested = (node: MenuNode) => node.key === "latestMatches";
 
 /** An icon for every page in the menu. */
 export const MENU_ICONS: Partial<Record<MenuKey, LucideIcon>> = {

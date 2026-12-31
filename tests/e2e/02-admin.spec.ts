@@ -649,7 +649,7 @@ test("Prediction Records by competition: BBL men's match audio added from its Ad
   await expect(page.getByTestId("predictions-bbl-women").filter({ visible: true })).not.toContainText("E2E BBL Prediction Audio");
 });
 
-test("Latest Matches: a BBL men's match added from its Add button lands under BBL Men only", async ({ page }) => {
+test("Matches: a BBL men's match added from its Add button gets its own match page under BBL only", async ({ page }) => {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": "10.0.0.45" });
   await login(page);
   await gotoReady(page, "/admin/site/latestMatches");
@@ -669,24 +669,49 @@ test("Latest Matches: a BBL men's match added from its Add button lands under BB
   await form.getByTestId("save-episode").click();
   await expect(page).toHaveURL(/\/admin\/episodes\/[0-9a-f-]{36}/);
 
+  // Latest Matches is now Matches: the old address forwards, and the match has a page of its own.
   await gotoReady(page, "/latest-matches");
-  await expect(page.getByRole("navigation", { name: "Competitions" }).filter({ visible: true }).getByRole("link")).toHaveText(["BBL", "IPL", "T20", "ODI"]);
-  await expect(page.getByTestId("latest-bbl-men").filter({ visible: true })).toContainText("E2E Latest Sixers v Heat");
-  await expect(page.getByTestId("latest-bbl-women").filter({ visible: true })).not.toContainText("E2E Latest Sixers v Heat");
-  await expect(page.getByTestId("latest-odi-women").filter({ visible: true }).getByTestId("empty-state")).toBeVisible();
+  await expect(page).toHaveURL(/\/matches$/);
+  await expect(page.getByTestId("matches-group-t20-league").filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId("matches-league-bbl").filter({ visible: true }).getByTestId("matches-league-count")).toHaveText(/\d+ match/);
+  await gotoReady(page, "/matches/bbl");
+  const card = page.locator('[data-testid="hub-match-card"][data-match="brisbane-heat-vs-sydney-sixers-2030-02-05"]').filter({ visible: true });
+  await expect(page.getByTestId("league-coming").filter({ visible: true })).toContainText("Sydney Sixers");
+  await expect(card).toBeVisible();
+  await card.getByTestId("hub-match-open").click();
+  await expect(page).toHaveURL(/\/matches\/bbl\/brisbane-heat-vs-sydney-sixers-2030-02-05$/);
+  const detail = page.getByTestId("match-detail").filter({ visible: true });
+  await expect(detail.getByTestId("match-header")).toContainText("Sydney Sixers");
+  await expect(detail.getByTestId("match-read")).toContainText("E2E Latest Sixers v Heat");
+  // The match kundli: the KP chart with the match and its start time (19:15 IST) filled in.
+  const kundli = detail.getByTestId("match-kundli-link");
+  await expect(kundli).toHaveAttribute("href", `/kp-chart?match=Sydney%20Sixers%20vs%20Brisbane%20Heat&at=${Date.parse("2030-02-05T13:45:00Z")}`);
+  // Coming up and not on ESPN today: the 2nd and 3rd Kundli show here after the match.
+  await expect(detail.getByTestId("match-prediction-later")).toBeVisible();
+  // The post links back to its match page.
+  await detail.getByTestId("match-read").getByRole("link", { name: "E2E Latest Sixers v Heat" }).first().click();
+  await expect(page.getByTestId("episode-match-page").filter({ visible: true })).toHaveAttribute("href", "/matches/bbl/brisbane-heat-vs-sydney-sixers-2030-02-05");
+  // Not under the women's league.
+  await gotoReady(page, "/matches/wbbl");
+  await expect(page.locator('[data-match="brisbane-heat-vs-sydney-sixers-2030-02-05"]').filter({ visible: true })).toHaveCount(0);
+  // Old series addresses forward to their new pages.
+  await gotoReady(page, "/latest-matches/t20");
+  await expect(page).toHaveURL(/\/matches\/t20i$/);
+  // Today's women's T20 international on ESPN (the recorded day) is listed with no post at all.
+  await gotoReady(page, "/matches/wt20i");
+  await expect(page.locator('[data-testid="hub-match-card"][data-match^="india-vs-south-africa-"]').filter({ visible: true }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 800 });
   await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByTestId("mobile-toggle-latestMatches").click();
   const menu = page.locator("#mobile-menu");
   await expect(menu.getByRole("link", { name: "Course Teaching", exact: true })).toBeVisible();
-  await menu.locator('a[href$="/latest-matches/odi"]').click();
-  // ODI opens its own page: ODI men and women, no other series.
-  await expect(page).toHaveURL(/\/latest-matches\/odi$/);
+  await menu.locator('a[href$="/matches/wodi"]').click();
+  // ODI Women opens its own page, empty for now.
+  await expect(page).toHaveURL(/\/matches\/wodi$/);
   // (Next keeps the previous page hidden in the document, so look at what is visible.)
-  await expect(page.getByTestId("latest-odi-women").filter({ visible: true }).getByTestId("empty-state")).toBeVisible();
-  await expect(page.getByTestId("latest-bbl-men").filter({ visible: true })).toHaveCount(0);
-  await expect(page.getByTestId("latest-series-odi").filter({ visible: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("empty-state").filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId("league-wodi").filter({ visible: true })).toHaveAttribute("aria-current", "page");
 });
 
 test("Players: the search narrows the cards as a name is typed, even misspelled", async ({ page }) => {

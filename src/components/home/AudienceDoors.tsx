@@ -33,7 +33,7 @@ export function AudienceDoors({ lang }: { lang: Locale }) {
       extra: { label: t.nav.courseLogin, href: COURSE_URL },
       tone: "from-gold/20",
       links: [
-        { label: l.lessons, href: "/latest-matches#course-teaching" },
+        { label: l.lessons, href: "/matches#course-teaching" },
         { label: l.planets, href: "/astrology/planets-bhav" },
         { label: m.book, href: "/book" },
         { label: m.rules, href: "/rules" },
@@ -49,7 +49,7 @@ export function AudienceDoors({ lang }: { lang: Locale }) {
         { label: m.nakshatraDasha, href: "/nakshatra-dasha" },
         { label: m.kpChart, href: "/kp-chart" },
         { label: m.predictionRecords, href: "/prediction-records" },
-        { label: m.latestMatches, href: "/latest-matches" },
+        { label: m.latestMatches, href: "/matches" },
         { label: m.testimonials, href: "/testimonials" },
       ],
     },
