@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { periodRange, summarizeAccuracy } from "@/lib/kp/accuracy";
+import { accuracyByWay, periodRange, summarizeAccuracy } from "@/lib/kp/accuracy";
 import events from "../fixtures/odds/cricket-events-2026-12-30.json";
 import adelaideStars from "../fixtures/odds/bbl-adelaide-stars-odds-2026-12-30.json";
 import { isInternational, marketPrices, pickEvent, teamScore, type OddsBookmaker, type OddsEvent } from "@/lib/odds/match";
-import { astroPick, repick, resultOf, matchVerdict, OTHER_WIN_PERCENT, PICK_WIN_PERCENT } from "@/lib/kp/match-verdict";
+import { patternPick, rulePick, resultOf, matchVerdict, OTHER_WIN_PERCENT, PICK_WIN_PERCENT } from "@/lib/kp/match-verdict";
 import header30 from "../fixtures/espn/header-2026-12-30.json";
 import header28 from "../fixtures/espn/header-2026-12-28.json";
 import header30results from "../fixtures/espn/header-2026-12-30-results.json";
@@ -11,7 +11,7 @@ import aucklandBat from "../fixtures/espn/summary-auckland-bat.json";
 import ndField from "../fixtures/espn/summary-nd-field.json";
 import perthPre from "../fixtures/espn/summary-bbl-perth-pre.json";
 import heatStrikers from "../fixtures/espn/summary-bbl-heat-strikers-2026-12-28.json";
-import { battingFirst, cardWindow, espnFixtures, formatOf, isInternationalSeries, matchCard, parseToss, playableMatches, withToss } from "@/lib/odds/espn-parse";
+import { battingFirst, cardWindow, espnFixtures, formatOf, isInternationalSeries, matchCard, parseToss, patternOpen, patternOpensAt, playableMatches, withToss } from "@/lib/odds/espn-parse";
 import { pickFixture } from "@/lib/odds/match";
 
 // Real snapshots from The Odds API, 30 Dec 2026 (events list and one BBL match's odds, AU + UK books).
@@ -164,39 +164,65 @@ describe("the toss from ESPN", () => {
   });
 });
 
-describe("astroPick: the astrologer's team gets 65%, the other 35%; odds only label favourite / non-favourite", () => {
+describe("two prediction ways, each giving one team 65% and the other 35%", () => {
   it("the percentages add up", () => {
     expect([PICK_WIN_PERCENT, OTHER_WIN_PERCENT]).toEqual([65, 35]);
   });
-  it("the pattern names the team once the toss is known, even against the odds", () => {
-    // 2nd Bat Win, team 1 bats first: team 2 is his team, whatever the market says.
-    expect(astroPick({ call: "bat2Win", batFirst: 1, favourite: 2 })).toEqual({ status: "pick", team: 2, source: "pattern" });
-    expect(astroPick({ call: "bat1", batFirst: 2, favourite: null })).toEqual({ status: "pick", team: 2, source: "pattern" });
+  it("default rule: the team that was not the favourite; no odds, no team", () => {
+    expect(rulePick(1)).toEqual({ status: "pick", team: 2 });
+    expect(rulePick(2)).toEqual({ status: "pick", team: 1 });
+    expect(rulePick(null)).toEqual({ status: "none" });
   });
-  it("a pattern without the toss waits for it", () => {
-    expect(astroPick({ call: "bat2", batFirst: null, favourite: 1 })).toEqual({ status: "toss" });
+  it("pattern: 2nd Bat Win names the side batting second once the toss is known, whatever the market says", () => {
+    expect(patternPick({ call: "bat2Win", batFirst: 1 })).toEqual({ status: "pick", team: 2 });
+    expect(patternPick({ call: "bat2", batFirst: 2 })).toEqual({ status: "pick", team: 1 });
+    expect(patternPick({ call: "bat1", batFirst: 2 })).toEqual({ status: "pick", team: 2 });
   });
-  it("with no pattern for the time, the odds decide: the non-favourite gets 65%", () => {
-    expect(astroPick({ call: null, batFirst: 1, favourite: 1 })).toEqual({ status: "pick", team: 2, source: "odds" });
-    expect(astroPick({ call: "none", batFirst: null, favourite: 2 })).toEqual({ status: "pick", team: 1, source: "odds" });
+  it("pattern without the toss waits for it; no pattern (or 'no prediction') gives none", () => {
+    expect(patternPick({ call: "bat2Win", batFirst: null })).toEqual({ status: "toss" });
+    expect(patternPick({ call: null, batFirst: 1 })).toEqual({ status: "none" });
+    expect(patternPick({ call: "none", batFirst: 1 })).toEqual({ status: "none" });
   });
-  it("no pattern and no odds: no prediction", () => {
-    expect(astroPick({ call: null, batFirst: null, favourite: null })).toEqual({ status: "none" });
+  it("the two ways can name different teams", () => {
+    // Team 1 bats first and team 2 is the favourite: the rule backs team 1, 2nd Bat Win backs team 2.
+    expect([rulePick(2), patternPick({ call: "bat2Win", batFirst: 1 })]).toEqual([
+      { status: "pick", team: 1 },
+      { status: "pick", team: 2 },
+    ]);
   });
 });
 
-describe("repick: with the favourite locked when the prediction opened", () => {
-  it("a pattern pick stays when the favourite changes", () => {
-    const p = { status: "pick", team: 2, source: "pattern" } as const;
-    expect(repick(p, 2)).toBe(p);
+describe("the pattern way opens 15 minutes after the toss, 5 minutes after the default rule", () => {
+  // Real ESPN snapshot: Perth Scorchers v Sydney Thunder, 30 Dec 2026, 08:15 UTC start.
+  const at = (iso: string) => Date.parse(iso);
+  const list = playableMatches(espnFixtures(header30), at("2026-12-29T18:30:00Z"), at("2026-12-30T18:30:00Z"), at("2026-12-30T05:29:19Z"));
+  const perth = matchCard(list.find((m) => m.home === "Perth Scorchers")!);
+  const c = withToss(perth, at("2026-12-30T07:42:00Z"));
+
+  it("default rule at toss + 10 minutes, pattern at toss + 15 minutes", () => {
+    expect(new Date(c.opensAt).toISOString()).toBe("2026-12-30T07:52:00.000Z");
+    expect(new Date(patternOpensAt(c)).toISOString()).toBe("2026-12-30T07:57:00.000Z");
+    expect(cardWindow(c, at("2026-12-30T07:56:59Z"))).toBe("open");
+    expect(patternOpen(c, at("2026-12-30T07:56:59Z"))).toBe(false);
+    expect(patternOpen(c, at("2026-12-30T07:57:00Z"))).toBe(true);
   });
-  it("an odds pick follows the new favourite", () => {
-    expect(repick({ status: "pick", team: 2, source: "odds" }, 2)).toEqual({ status: "pick", team: 1, source: "odds" });
-    expect(repick({ status: "none" }, 1)).toEqual({ status: "pick", team: 2, source: "odds" });
-    expect(repick({ status: "pick", team: 2, source: "odds" }, null)).toEqual({ status: "none" });
+  it("closed while no toss is recorded, open once ESPN shows the match live, closed after the end", () => {
+    expect(patternOpen(withToss(perth, null), at("2026-12-30T08:30:00Z"))).toBe(false);
+    expect(patternOpen({ ...withToss(perth, null), state: "in" }, at("2026-12-30T08:30:00Z"))).toBe(true);
+    expect(patternOpen(c, c.endsAt + 1)).toBe(false);
   });
-  it("waiting for the toss is not changed by the odds", () => {
-    expect(repick({ status: "toss" }, 1)).toEqual({ status: "toss" });
+});
+
+describe("accuracy is counted per way", () => {
+  it("never mixes the default rule and the pattern", () => {
+    const a = accuracyByWay([
+      { leagueName: "BBL", result: "pass", source: "odds" },
+      { leagueName: "BBL", result: "fail", source: "odds" },
+      { leagueName: "BBL", result: "pass", source: "pattern" },
+      { leagueName: "BBL", result: "no_result", source: "pattern" },
+    ]);
+    expect(a.odds.overall).toEqual({ league: "", pass: 1, fail: 1, percent: 50 });
+    expect(a.pattern.overall).toEqual({ league: "", pass: 1, fail: 0, percent: 100 });
   });
 });
 

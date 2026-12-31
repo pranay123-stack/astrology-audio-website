@@ -1,4 +1,4 @@
-import type { PredictionResult } from "./match-verdict";
+import type { PredictionResult, PredictionSource } from "./match-verdict";
 
 /** One league's (or all leagues') record over a period. No-result matches are not counted. */
 export interface AccuracyRow {
@@ -39,6 +39,16 @@ export function summarizeAccuracy(records: { leagueName: string; result: Predict
   }
   const leagues = [...by].map(([l, s]) => row(l, s.pass, s.fail)).sort((a, b) => b.pass + b.fail - (a.pass + a.fail) || a.league.localeCompare(b.league));
   return { overall: row("", pass, fail), leagues };
+}
+
+/** The record of each prediction way: the default odds rule and the pattern, never mixed. */
+export type AccuracyByWay = Record<PredictionSource, Accuracy>;
+
+export function accuracyByWay(records: { leagueName: string; result: PredictionResult | null; source: PredictionSource }[]): AccuracyByWay {
+  return {
+    odds: summarizeAccuracy(records.filter((r) => r.source === "odds")),
+    pattern: summarizeAccuracy(records.filter((r) => r.source === "pattern")),
+  };
 }
 
 export type AccuracyPeriod = "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth" | "all";

@@ -42,30 +42,37 @@ export function matchVerdict(input: { call: BatCall | null; batFirst: Side | nul
 }
 
 /**
- * The astrologer's team (65%; the other team 35%). It comes from the Nakshatra Dasha pattern once the
- * toss says who bats first, and may be the odds favourite or the non-favourite. When no pattern is
- * given for the time, from the market rule (the odds favourite loses).
- * - `toss`: a pattern is given but the toss is not known yet, so it cannot name a team.
- * - `none`: no pattern and no odds.
+ * The two ways the site predicts a league T20 match, each giving one team 65% (the other 35%):
+ * - `odds` (the default rule, 10 minutes after the toss): the team that was NOT the odds favourite
+ *   when the prediction opened;
+ * - `pattern` (15 minutes after the toss, only when the astrologer has a pattern for the
+ *   Nakshatra Dasha period running when play begins): e.g. "2nd Bat wins" names the side batting
+ *   second, so it needs the toss.
+ * They are worked out, shown and recorded separately; they may name different teams.
  */
-export type AstroPick = { status: "pick"; team: Side; source: "pattern" | "odds" } | { status: "toss" } | { status: "none" };
+export type PredictionSource = "odds" | "pattern";
 
-export function astroPick(input: { call: BatCall | null; batFirst: Side | null; favourite: Side | null }): AstroPick {
-  const v = matchVerdict({ ...input, international: false });
-  if (v.patternSide !== null) return { status: "pick", team: v.patternSide, source: "pattern" };
-  if (input.call !== null && input.call !== "none" && input.batFirst === null) return { status: "toss" };
-  if (v.ruleSide !== null) return { status: "pick", team: v.ruleSide, source: "odds" };
-  return { status: "none" };
+/** The default rule: `none` without odds (no favourite). */
+export type RulePick = { status: "pick"; team: Side } | { status: "none" };
+
+export function rulePick(favourite: Side | null): RulePick {
+  return favourite === null ? { status: "none" } : { status: "pick", team: otherSide(favourite) };
 }
 
 /**
- * The pick given the favourite locked when the prediction opened: a pattern pick (or a wait for the
- * toss) stays as it is; without a pattern the team that was not the locked favourite gets 65%.
- * The lock never changes, so later odds moves change only the favourite label, not this pick.
+ * The pattern way:
+ * - `pick`: the pattern names a batting order and the toss turns it into a team;
+ * - `toss`: a pattern is given but the toss is not known yet;
+ * - `none`: no pattern for this match's time (or the pattern says no call);
+ * - `later`: not open yet (it opens at `opensAt`, 15 minutes after the toss); visitors only.
  */
-export function repick(pick: AstroPick, favourite: Side | null): AstroPick {
-  if (pick.status === "toss" || (pick.status === "pick" && pick.source === "pattern")) return pick;
-  return favourite === null ? { status: "none" } : { status: "pick", team: otherSide(favourite), source: "odds" };
+export type PatternPick = { status: "pick"; team: Side } | { status: "toss" } | { status: "none" } | { status: "later"; opensAt: number | null };
+
+export function patternPick(input: { call: BatCall | null; batFirst: Side | null }): PatternPick {
+  const { call, batFirst } = input;
+  if (call === null || call === "none") return { status: "none" };
+  if (batFirst === null) return { status: "toss" };
+  return { status: "pick", team: call === "bat1" ? batFirst : otherSide(batFirst) };
 }
 
 /** How a recorded prediction did: its team won, lost, or the match had no winner. */

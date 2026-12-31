@@ -3,11 +3,12 @@ import { getDataBackend } from "../config";
 import { createServiceClient } from "../data/supabase-clients";
 
 /**
- * The prediction record (supabase/migrations/20261231000000_match_prediction.sql): the first
- * prediction that named a team while it was open, and, once the match is over, whether that team
- * won. Supabase mode only; without it nothing is recorded.
+ * The prediction records (supabase/migrations/20261231000000_match_prediction.sql, keyed by match
+ * and way since 20270101000000_two_prediction_ways.sql): for each way (the default odds rule and
+ * the pattern), the first prediction that named a team while it was open, and, once the match is
+ * over, whether that team won. Supabase mode only; without it nothing is recorded.
  */
-import type { PredictionResult } from "../kp/match-verdict";
+import type { PredictionResult, PredictionSource } from "../kp/match-verdict";
 
 export { resultOf, type PredictionResult } from "../kp/match-verdict";
 
@@ -19,7 +20,7 @@ export interface PredictionRecord {
   away: string;
   /** The astrologer's team (65%). */
   pickTeam: string;
-  source: "pattern" | "odds";
+  source: PredictionSource;
   /** The odds favourite locked when the prediction opened. */
   favourite: string | null;
   /** The odds of home and away when it was recorded. */
@@ -64,7 +65,10 @@ const fromRow = (r: Row): PredictionRecord => ({
 
 const enabled = () => getDataBackend() === "supabase";
 
-/** Records a prediction unless the match already has one: the first prediction stands. */
+/** A match's records, one per way. */
+export type MatchRecords = Partial<Record<PredictionSource, PredictionRecord>>;
+
+/** Records a prediction unless the match already has one of this way: the first prediction stands. */
 export async function recordPrediction(p: {
   event: string;
   league: string;
@@ -73,7 +77,7 @@ export async function recordPrediction(p: {
   home: string;
   away: string;
   pickTeam: string;
-  source: "pattern" | "odds";
+  source: PredictionSource;
   favourite: string | null;
   odds: [number, number] | null;
 }): Promise<void> {
@@ -94,20 +98,22 @@ export async function recordPrediction(p: {
         odds_home: p.odds?.[0] ?? null,
         odds_away: p.odds?.[1] ?? null,
       },
-      { onConflict: "event", ignoreDuplicates: true },
+      { onConflict: "event,pick_source", ignoreDuplicates: true },
     );
   if (error) console.error("match_prediction write failed", error.message);
 }
 
-/** The records of these matches, by ESPN event id (empty without a store). */
-export async function predictionsFor(events: string[]): Promise<Record<string, PredictionRecord>> {
+/** The records of these matches, by ESPN event id and way (empty without a store). */
+export async function predictionsFor(events: string[]): Promise<Record<string, MatchRecords>> {
   if (!enabled() || events.length === 0) return {};
   const { data, error } = await createServiceClient().from("match_prediction").select(COLUMNS).in("event", events.slice(0, 200));
   if (error) {
     console.error("match_prediction read failed", error.message);
     return {};
   }
-  return Object.fromEntries((data as Row[]).map((r) => [r.event, fromRow(r)]));
+  const out: Record<string, MatchRecords> = {};
+  for (const r of (data as Row[]).map(fromRow)) (out[r.event] ??= {})[r.source] = r;
+  return out;
 }
 
 /** Records still waiting for a result, of matches that started at least an hour ago. */
@@ -127,12 +133,13 @@ export async function unsettledPredictions(): Promise<PredictionRecord[]> {
 }
 
 
-export async function settlePrediction(event: string, winner: string | null, result: PredictionResult): Promise<void> {
+export async function settlePrediction(event: string, source: PredictionSource, winner: string | null, result: PredictionResult): Promise<void> {
   if (!enabled()) return;
   const { error } = await createServiceClient()
     .from("match_prediction")
     .update({ winner, result, settled_at: new Date().toISOString() })
     .eq("event", event)
+    .eq("pick_source", source)
     .is("result", null);
   if (error) console.error("match_prediction settle failed", error.message);
 }

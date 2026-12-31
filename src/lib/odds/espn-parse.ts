@@ -98,9 +98,13 @@ export function battingFirst(toss: Toss, home: string, away: string): string | n
   return toss.choice === "bat" ? winner : other;
 }
 
-/** The toss is taken as 30 minutes before the start (T20 and ODI); the prediction opens 10 minutes after it. */
+/**
+ * The toss is taken as 30 minutes before the start (T20 and ODI). The default-rule prediction opens
+ * 10 minutes after it, the pattern prediction 15 minutes after it.
+ */
 export const TOSS_BEFORE_START_MS = 30 * 60 * 1000;
 export const OPENS_AFTER_TOSS_MS = 10 * 60 * 1000;
+export const PATTERN_AFTER_TOSS_MS = 15 * 60 * 1000;
 const HOUR_MS = 3_600_000;
 
 /** A playable match: T20 or one-day, with its length. */
@@ -183,6 +187,14 @@ export function cardWindow(c: MatchCard, now: number): CardWindow {
   if (c.state === "in") return "open";
   if (now < c.opensAt) return "early";
   return c.tossAt === null ? "toss" : "open";
+}
+
+/** When the pattern prediction opens: 15 minutes after the toss (5 minutes after the default rule). */
+export const patternOpensAt = (c: MatchCard): number => c.opensAt + PATTERN_AFTER_TOSS_MS - OPENS_AFTER_TOSS_MS;
+
+/** Whether the pattern prediction is open: the match is open and 15 minutes have passed since the toss (a live match: always). */
+export function patternOpen(c: MatchCard, now: number): boolean {
+  return cardWindow(c, now) === "open" && (c.state === "in" || now >= patternOpensAt(c));
 }
 
 /** The UTC dates (YYYYMMDD) ESPN's scoreboard needs to cover a local day, plus the day before. */

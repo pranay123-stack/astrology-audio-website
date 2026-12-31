@@ -4,7 +4,7 @@ import { DASHA_YEAR_DAYS, describe as kp, formatDms, NAK_SPAN, nakshatraDashaTre
 import { ASPECT_ORB, computeAspects, separation } from "@/lib/kp/aspects";
 import { rankHouseSignificators } from "@/lib/kp/house-rank";
 import { computeSignificators, houseOf, KP9 } from "@/lib/kp/significators";
-import { formatOffset, localToUtc } from "@/lib/kp/time";
+import { formatOffset, localToUtc, utcToLocalFields } from "@/lib/kp/time";
 
 // Accuracy against the astrologer's KP software is checked separately by scripts/kp-verify.ts,
 // with private reference charts. These tests cover the rules with public, made-up inputs.
@@ -225,5 +225,14 @@ describe("South Indian chart reading direction", () => {
     const { readsUpward } = await import("@/components/kp/names");
     const signs = ["Ar", "Ta", "Ge", "Cn", "Le", "Vi", "Li", "Sc", "Sg", "Cp", "Aq", "Pi"];
     expect(signs.filter((_, i) => readsUpward(i))).toEqual(["Li", "Sc", "Sg", "Cp", "Aq", "Pi"]);
+  });
+});
+
+describe("match kundli: the match start on the ground's clock", () => {
+  it("shows one instant in the chosen place's time zone (Perth Scorchers v Sydney Thunder, 30 Dec 2026, 08:15 UTC)", () => {
+    const start = Date.parse("2026-12-30T08:15:00Z");
+    expect(utcToLocalFields(start, "Asia/Kolkata")).toEqual({ date: "2026-12-30", time: "13:45:00" });
+    expect(utcToLocalFields(start, "Australia/Perth")).toEqual({ date: "2026-12-30", time: "16:15:00" });
+    expect(utcToLocalFields(start, "Australia/Sydney")).toEqual({ date: "2026-12-30", time: "19:15:00" });
   });
 });

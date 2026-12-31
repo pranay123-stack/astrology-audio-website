@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Loader2, MoonStar, Radio, XCircle } from "lucide-react";
-import { listMatches, matchResults, predictionAccuracy, type Accuracy, type PredictionRecord } from "@/app/[lang]/nakshatra-dasha/actions";
+import { listMatches, matchResults, predictionAccuracy, type AccuracyByWay, type MatchRecords, type PredictionRecord } from "@/app/[lang]/nakshatra-dasha/actions";
 import { browserList, dayRange, localDay, phaseOf, type Phase } from "@/components/kp/match-list";
 import { withToss, type MatchCard } from "@/lib/odds/espn-parse";
 import { MIN_ACCURACY_SAMPLE, periodRange } from "@/lib/kp/accuracy";
@@ -11,11 +11,13 @@ import { localePath } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 
 const SHOWN = 6;
+const WAYS = ["odds", "pattern"] as const;
 const PHASE_ORDER: Record<Phase, number> = { live: 0, soon: 1, ended: 2 };
 
 /**
  * Match Prediction on the home page: today's league T20 matches (the visitor's own day) with their state and,
- * once over, whether the recorded prediction passed, plus the recorded accuracy this week and overall.
+ * once over, whether each recorded prediction way (default rule, pattern) passed, plus each way's
+ * recorded accuracy so far.
  * Never the prediction itself: that stays inside Nakshatra Dasha.
  */
 export function AstroProLive() {
@@ -24,9 +26,8 @@ export function AstroProLive() {
   const r = t.nakDasha.read;
   const locale = lang === "hi" ? "hi-IN" : "en-IN";
   const [matches, setMatches] = useState<MatchCard[] | null>(null);
-  const [records, setRecords] = useState<Record<string, PredictionRecord>>({});
-  const [week, setWeek] = useState<Accuracy | null>(null);
-  const [all, setAll] = useState<Accuracy | null>(null);
+  const [records, setRecords] = useState<Record<string, MatchRecords>>({});
+  const [all, setAll] = useState<AccuracyByWay | null>(null);
   const [now, setNow] = useState(0);
 
   useEffect(() => {
@@ -47,7 +48,6 @@ export function AstroProLive() {
       setMatches(cards);
       if (cards.length) setRecords(await matchResults(cards.map((m) => m.event)).catch(() => ({})));
     })();
-    void predictionAccuracy(periodRange("thisWeek", new Date(at))).then((a) => alive && setWeek(a)).catch(() => {});
     void predictionAccuracy(periodRange("all", new Date(at))).then((a) => alive && setAll(a)).catch(() => {});
     return () => {
       alive = false;
@@ -59,13 +59,12 @@ export function AstroProLive() {
     [matches, now],
   );
   const clock = (ms: number) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
-  const stats = [
-    { label: h.proWeek, a: week },
-    { label: h.proAll, a: all },
-  ].filter((s) => s.a && s.a.overall.percent !== null);
-  // A percentage of a handful of results says nothing: until there are enough, say they are being recorded.
-  const enough = (all?.overall.pass ?? 0) + (all?.overall.fail ?? 0) >= MIN_ACCURACY_SAMPLE;
+  // Each way's record on its own. A percentage of a handful of results says nothing: a way shows one
+  // only with enough results; until then, say they are being recorded.
+  const stats = WAYS.map((w) => ({ way: w, o: all?.[w].overall })).filter(({ o }) => o && o.pass + o.fail >= MIN_ACCURACY_SAMPLE);
+  const enough = stats.length > 0;
   const href = localePath(lang, "/nakshatra-dasha");
+  const labels = { live: h.proLive, starts: h.proStarts, ended: h.proEnded, pass: r.pass, fail: r.fail };
 
   return (
     <section className="relative isolate overflow-hidden border-y border-gold/25 bg-gradient-to-b from-plum/50 via-night to-night py-12" aria-labelledby="astro-pro-heading" data-testid="home-astro-pro">
@@ -88,11 +87,11 @@ export function AstroProLive() {
           )}
           {enough && stats.length > 0 && (
             <ul className="flex flex-wrap gap-3" data-testid="home-astro-accuracy">
-              {stats.map(({ label, a }) => {
-                const o = a!.overall;
+              {stats.map(({ way, o: ov }) => {
+                const o = ov!;
                 return (
-                  <li key={label} className="rounded-xl border border-gold/30 bg-black/30 px-4 py-2.5">
-                    <span className="block text-[11px] font-semibold tracking-wide text-ink/70 uppercase">{label}</span>
+                  <li key={way} className="rounded-xl border border-gold/30 bg-black/30 px-4 py-2.5" data-way={way}>
+                    <span className="block text-[11px] font-semibold tracking-wide text-ink/70 uppercase">{t.nakDasha.ways[way]} · {h.proAll}</span>
                     <span className="block font-mono text-2xl font-bold text-gold-soft tabular-nums">{o.percent}%</span>
                     <span className="block text-xs text-muted">{h.proRecord(o.pass, o.pass + o.fail)}</span>
                   </li>
@@ -126,7 +125,15 @@ export function AstroProLive() {
                           {m.home} <span className="font-display text-gold-soft italic">{t.common.vs}</span> {m.away}
                         </span>
                       </span>
-                      <Status phase={phase} result={rec?.result ?? null} startsAt={clock(m.startMs)} labels={{ live: h.proLive, starts: h.proStarts, ended: h.proEnded, pass: r.pass, fail: r.fail }} />
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        {phase === "ended" && WAYS.some((w) => rec?.[w]?.result === "pass" || rec?.[w]?.result === "fail") ? (
+                          WAYS.filter((w) => rec?.[w]?.result === "pass" || rec?.[w]?.result === "fail").map((w) => (
+                            <Status key={w} way={t.nakDasha.waysShort[w]} phase={phase} result={rec![w]!.result} startsAt={clock(m.startMs)} labels={labels} />
+                          ))
+                        ) : (
+                          <Status phase={phase} result={null} startsAt={clock(m.startMs)} labels={labels} />
+                        )}
+                      </span>
                     </Link>
                   </li>
                 );
@@ -143,11 +150,14 @@ export function AstroProLive() {
 }
 
 function Status({
+  way,
   phase,
   result,
   startsAt,
   labels,
 }: {
+  /** Which prediction way the pass / fail is for. */
+  way?: string;
   phase: Phase;
   result: PredictionRecord["result"];
   startsAt: string;
@@ -157,13 +167,13 @@ function Status({
   if (phase === "ended" && result === "pass")
     return (
       <span className={`${chip} border-emerald-400/50 bg-emerald-500/15 text-emerald-200`} data-testid="home-astro-status" data-status="pass">
-        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> {labels.pass}
+        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> {way ? `${way}: ` : ""}{labels.pass}
       </span>
     );
   if (phase === "ended" && result === "fail")
     return (
       <span className={`${chip} border-red-400/50 bg-red-500/15 text-red-200`} data-testid="home-astro-status" data-status="fail">
-        <XCircle className="h-3.5 w-3.5" aria-hidden /> {labels.fail}
+        <XCircle className="h-3.5 w-3.5" aria-hidden /> {way ? `${way}: ` : ""}{labels.fail}
       </span>
     );
   if (phase === "ended")

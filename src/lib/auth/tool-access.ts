@@ -74,13 +74,16 @@ function triesSecret(): string {
   return createHash("sha256").update(`tool-tries|${key}`).digest("hex");
 }
 
-type Used = Record<ToolKey, number>;
+/** Tries used per tool, and the last few things a try was spent on (opening one again is free). */
+type Used = Record<ToolKey, number> & { seen?: string[] };
+const SEEN_KEEP = 20;
 
 async function readUsed(): Promise<Used> {
   const token = (await cookies()).get(TRIES_COOKIE)?.value;
   const payload = verifyToken<Partial<Used>>(token, triesSecret());
   const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
-  return { kp: count(payload?.kp), nak: count(payload?.nak) };
+  const seen = Array.isArray(payload?.seen) ? payload.seen.filter((x): x is string => typeof x === "string").slice(-SEEN_KEEP) : [];
+  return { kp: count(payload?.kp), nak: count(payload?.nak), seen };
 }
 
 async function writeUsed(used: Used): Promise<void> {
@@ -109,16 +112,19 @@ export async function getToolAccess(tool: ToolKey): Promise<ToolAccess> {
 
 /**
  * Uses one free try for a visitor who is not a member. `ok: false` when the free tries are used up;
- * members always pass and nothing is counted.
+ * members always pass and nothing is counted. `item`: what the try is for (e.g. one match); opening
+ * the same item again later costs nothing.
  */
-export async function spendTry(tool: ToolKey): Promise<{ ok: boolean; access: ToolAccess }> {
+export async function spendTry(tool: ToolKey, item?: string): Promise<{ ok: boolean; access: ToolAccess }> {
   const member = await getMember();
   if (member) return { ok: true, access: { member: true, email: member.email, triesLeft: FREE_TRIES, freeTries: FREE_TRIES } };
   const used = await readUsed();
+  const key = item ? `${tool}:${item}` : null;
+  if (key && used.seen?.includes(key)) return { ok: true, access: { member: false, triesLeft: left(used[tool]), freeTries: FREE_TRIES } };
   const locked = { ok: false, access: { member: false, triesLeft: 0, freeTries: FREE_TRIES } };
   if (used[tool] >= FREE_TRIES) return locked;
   if (!rateLimit(`tool-tries:${tool}:${await clientIp()}`, IP_TRIES_PER_DAY, 24 * 60 * 60 * 1000).ok) return locked;
-  const next = { ...used, [tool]: used[tool] + 1 };
+  const next: Used = { ...used, [tool]: used[tool] + 1, seen: key ? [...(used.seen ?? []), key].slice(-SEEN_KEEP) : used.seen };
   await writeUsed(next);
   return { ok: true, access: { member: false, triesLeft: left(next[tool]), freeTries: FREE_TRIES } };
 }

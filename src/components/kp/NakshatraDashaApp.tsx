@@ -1,15 +1,17 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, MinusCircle, MoonStar, Radio, RefreshCw, ShieldCheck, TrendingDown, Trophy, XCircle } from "lucide-react";
-import { listMatches, matchResults, predictionAccuracy, readMatch, refreshOdds, type Accuracy, type PredictionRecord, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
+import Link from "next/link";
+import { BarChart3, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Compass, Loader2, MinusCircle, MoonStar, Radio, RefreshCw, ScrollText, ShieldCheck, Sparkles, TrendingDown, Trophy, XCircle } from "lucide-react";
+import { listMatches, matchResults, predictionAccuracy, readMatch, refreshOdds, type AccuracyByWay, type MatchRecords, type AdminDetail, type BrowserMatchInput, type ListResponse, type MatchReading, type MatchResponse } from "@/app/[lang]/nakshatra-dasha/actions";
 import { cardWindow, ESPN_SUMMARY_URL, withToss, type MatchCard } from "@/lib/odds/espn-parse";
 import { browserList, dayRange, getEspn, keyOf, localDay, phaseOf, type Phase } from "./match-list";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
 import { NAKSHATRA_NAMES, PLANET_NAMES } from "@/components/kp/names";
 import { DASHA_YEARS, nakshatraDashaTree, type DashaLord, type DashaPeriod } from "@/lib/kp/lords";
 import type { BatCall } from "@/lib/kp/match-patterns";
-import { OTHER_WIN_PERCENT, PICK_WIN_PERCENT, otherSide, repick, type Side } from "@/lib/kp/match-verdict";
+import { OTHER_WIN_PERCENT, PICK_WIN_PERCENT, otherSide, rulePick, type PredictionSource, type Side } from "@/lib/kp/match-verdict";
+import { localePath } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 import { periodRange, type AccuracyPeriod } from "@/lib/kp/accuracy";
 
@@ -20,6 +22,7 @@ const ODDS_REFRESH_MS = 5 * 60_000;
 /** A match this long past its start with no toss on ESPN: ESPN has no toss for it at all. */
 const NO_TOSS_AFTER_START_MS = 15 * 60_000;
 const HOUR_MS = 3_600_000;
+const WAYS: readonly PredictionSource[] = ["odds", "pattern"];
 
 /** Grid of a period row: arrow, lords, times, length, match pattern (one column under 640px). */
 const ROW_GRID = "grid-cols-[1rem_1fr] sm:grid-cols-[1rem_minmax(9rem,1fr)_2fr_auto_8.5rem]";
@@ -72,7 +75,7 @@ export function NakshatraDashaApp() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   /** The prediction records (and pass / fail) of the listed matches, by ESPN event id. */
-  const [records, setRecords] = useState<Record<string, PredictionRecord>>({});
+  const [records, setRecords] = useState<Record<string, MatchRecords>>({});
   /** The finished match whose result is shown. */
   const [resultKey, setResultKey] = useState<string | null>(null);
   const [showAccuracy, setShowAccuracy] = useState(false);
@@ -137,12 +140,13 @@ export function NakshatraDashaApp() {
     return [...list.matches].sort((a, b) => order[phaseOf(a, now)] - order[phaseOf(b, now)] || a.startMs - b.startMs);
   }, [list, now]);
 
-  const show = async (m: MatchCard) => {
+  /** `again`: read the match afresh (the pattern way opens 5 minutes after the default rule); free for a match already opened. */
+  const show = async (m: MatchCard, again = false) => {
     const key = keyOf(m);
     setError(null);
     setResultKey(null);
     setSelected(key);
-    if (results[key]) {
+    if (results[key] && !again) {
       requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
       return;
     }
@@ -174,7 +178,7 @@ export function NakshatraDashaApp() {
       return;
     }
     setResults((prev) => ({ ...prev, [key]: { reading: res.reading, admin: res.admin } }));
-    setOpen(new Set());
+    if (!again) setOpen(new Set());
     requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
@@ -209,7 +213,7 @@ export function NakshatraDashaApp() {
       setResults((prev) => {
         const cur = prev[liveKey];
         if (!cur) return prev;
-        const reading = { ...cur.reading, oddsFavourite: res.oddsFavourite, odds: res.odds, pick: repick(cur.reading.pick, res.lockedFavourite) };
+        const reading = { ...cur.reading, oddsFavourite: res.oddsFavourite, odds: res.odds, rule: rulePick(res.lockedFavourite) };
         const admin = cur.admin && res.market ? { ...cur.admin, market: res.market } : cur.admin;
         return { ...prev, [liveKey]: { reading, admin } };
       });
@@ -301,7 +305,11 @@ export function NakshatraDashaApp() {
                       {r.phases[phase]}
                     </span>
                   </div>
-                  {win === "ended" && records[m.event]?.result && <ResultBadge result={records[m.event].result!} />}
+                  {win === "ended" &&
+                    WAYS.map((w) => {
+                      const res = records[m.event]?.[w]?.result;
+                      return res ? <ResultBadge key={w} result={res} way={n.waysShort[w]} /> : null;
+                    })}
                   <p className="text-lg leading-snug font-semibold" data-testid="nak-match-teams">
                     {m.home} <span className="text-sm font-normal text-muted">{r.vs}</span> {m.away}
                   </p>
@@ -354,9 +362,21 @@ export function NakshatraDashaApp() {
       <div ref={detailRef} className="scroll-mt-24 space-y-8">
         {resultKey && (() => {
           const m = matches.find((x) => keyOf(x) === resultKey);
-          return m ? <RecordCard match={m} record={records[m.event] ?? null} when={when} /> : null;
+          return m ? <RecordCard match={m} records={records[m.event] ?? {}} when={when} /> : null;
         })()}
-        {current && <ResultCard reading={current.reading} when={when} />}
+        {current && selected && (
+          <ResultCard
+            reading={current.reading}
+            when={when}
+            clock={clock}
+            now={now}
+            busy={busy !== null}
+            onPatternCheck={() => {
+              const m = matches.find((x) => keyOf(x) === selected);
+              if (m) void show(m, true);
+            }}
+          />
+        )}
         {current?.admin && (
           <AdminDasha reading={current.reading} admin={current.admin} open={open} setOpen={setOpen} when={when} planet={planet} callLabel={callLabel} />
         )}
@@ -377,7 +397,9 @@ function AccuracyPanel() {
   const { t } = useI18n();
   const r = t.nakDasha.read;
   const [period, setPeriod] = useState<AccuracyPeriod>("thisWeek");
-  const [data, setData] = useState<Accuracy | null | undefined>(undefined);
+  const [all, setData] = useState<AccuracyByWay | null | undefined>(undefined);
+  const [way, setWay] = useState<PredictionSource>("odds");
+  const data = all === undefined ? undefined : all ? all[way] : null;
   useEffect(() => {
     let live = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -409,6 +431,20 @@ function AccuracyPanel() {
             </button>
           ))}
         </div>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t.nakDasha.way.title}>
+        {WAYS.map((w) => (
+          <button
+            key={w}
+            type="button"
+            className={`chip ${w === way ? "bg-gold text-navy" : "bg-white/10"}`}
+            aria-pressed={w === way}
+            onClick={() => setWay(w)}
+            data-testid={`nak-accuracy-way-${w}`}
+          >
+            {t.nakDasha.ways[w]}
+          </button>
+        ))}
       </div>
       {data === undefined ? (
         <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {r.reading}</p>
@@ -457,36 +493,36 @@ function AccuracyPanel() {
 }
 
 /** Pass (green tick), fail (red cross) or no result, for a finished match's recorded prediction. */
-function ResultBadge({ result, big = false }: { result: "pass" | "fail" | "no_result"; big?: boolean }) {
+function ResultBadge({ result, big = false, way }: { result: "pass" | "fail" | "no_result"; big?: boolean; way?: string }) {
   const { t } = useI18n();
   const r = t.nakDasha.read;
+  const pre = way ? `${way}: ` : "";
   const size = big ? "h-7 w-7" : "h-4 w-4";
   if (result === "pass")
     return (
       <span className={`inline-flex items-center gap-1.5 font-semibold text-emerald-300 ${big ? "text-2xl" : "text-sm"}`} data-testid="nak-result-pass">
-        <CheckCircle2 className={size} aria-hidden /> {r.pass}
+        <CheckCircle2 className={size} aria-hidden /> {pre}{r.pass}
       </span>
     );
   if (result === "fail")
     return (
       <span className={`inline-flex items-center gap-1.5 font-semibold text-red-400 ${big ? "text-2xl" : "text-sm"}`} data-testid="nak-result-fail">
-        <XCircle className={size} aria-hidden /> {r.fail}
+        <XCircle className={size} aria-hidden /> {pre}{r.fail}
       </span>
     );
   return (
     <span className={`inline-flex items-center gap-1.5 font-semibold text-muted ${big ? "text-2xl" : "text-sm"}`} data-testid="nak-result-none">
-      <MinusCircle className={size} aria-hidden /> {r.noResult}
+      <MinusCircle className={size} aria-hidden /> {pre}{r.noResult}
     </span>
   );
 }
 
-/** A finished match: what was predicted when the prediction opened, who won, and pass or fail. */
-function RecordCard({ match, record, when }: { match: MatchCard; record: PredictionRecord | null; when: (ms: number) => string }) {
+/** A finished match: what each way predicted when it opened, who won, and pass or fail for each. */
+function RecordCard({ match, records, when }: { match: MatchCard; records: MatchRecords; when: (ms: number) => string }) {
   const { t } = useI18n();
-  const r = t.nakDasha.read;
-  const other = record ? (record.pickTeam === record.home ? record.away : record.home) : "";
-  const oddsOf = (team: string) => (record?.odds ? (team === record.home ? record.odds[0] : record.odds[1]).toFixed(2) : null);
-  const label = (team: string) => (!record?.favourite ? r.noOdds : team === record.favourite ? r.favouriteTitle : r.nonFavourite);
+  const n = t.nakDasha;
+  const r = n.read;
+  const kept = WAYS.filter((w) => records[w]);
   return (
     <section className="card overflow-hidden" aria-labelledby="nak-record" data-testid="nak-record">
       <div className="space-y-2 border-b border-line bg-gold/5 p-5 sm:p-6">
@@ -497,64 +533,113 @@ function RecordCard({ match, record, when }: { match: MatchCard; record: Predict
           <span>{match.away}</span>
         </h2>
         <p className="text-sm">
-          <span className="text-muted">{t.nakDasha.matchTime}:</span> <span className="font-semibold tabular-nums text-gold-soft">{when(match.startMs)}</span>
+          <span className="text-muted">{n.matchTime}:</span> <span className="font-semibold tabular-nums text-gold-soft">{when(match.startMs)}</span>
         </p>
       </div>
-      {!record ? (
+      {kept.length === 0 ? (
         <p className="p-5 text-sm sm:p-6" data-testid="nak-no-record">{r.noRecord}</p>
       ) : (
-        <>
-          <div className="grid gap-px bg-line sm:grid-cols-2">
-            {[record.pickTeam, other].map((team, i) => (
-              <div key={team} className={`space-y-2 p-5 sm:p-6 ${i === 0 ? "bg-gold/10" : "bg-navy"}`}>
-                <p className={`text-xs font-semibold tracking-wide uppercase ${i === 0 ? "text-gold-soft" : "text-muted"}`}>{label(team)}</p>
-                <p className={i === 0 ? "text-2xl font-semibold text-gold-soft" : "text-xl font-semibold"} data-testid={i === 0 ? "nak-record-pick" : undefined}>
-                  {team}
-                </p>
-                {oddsOf(team) && <p className="text-sm text-ink/85">{r.oddsAtPrediction}: <span className="font-semibold tabular-nums">{oddsOf(team)}</span></p>}
-                <p className={`text-3xl font-bold tabular-nums ${i === 0 ? "text-emerald-300" : "text-ink/85"}`}>{i === 0 ? PICK_WIN_PERCENT : OTHER_WIN_PERCENT}%</p>
+        kept.map((w) => {
+          const record = records[w]!;
+          const other = record.pickTeam === record.home ? record.away : record.home;
+          const oddsOf = (team: string) => (record.odds ? (team === record.home ? record.odds[0] : record.odds[1]).toFixed(2) : null);
+          const label = (team: string) => (!record.favourite ? r.noOdds : team === record.favourite ? r.favouriteTitle : r.nonFavourite);
+          return (
+            <div key={w} className="border-b border-line last:border-b-0" data-testid="nak-record-way" data-way={w}>
+              <p className="flex items-center gap-2 px-5 pt-4 text-sm font-semibold text-gold-soft sm:px-6">
+                {w === "pattern" ? <Sparkles className="h-4 w-4" aria-hidden /> : <ScrollText className="h-4 w-4" aria-hidden />} {n.ways[w]}
+              </p>
+              <div className="grid gap-px bg-line sm:grid-cols-2">
+                {[record.pickTeam, other].map((team, i) => (
+                  <div key={team} className={`space-y-2 p-5 sm:p-6 ${i === 0 ? "bg-gold/10" : "bg-navy"}`}>
+                    <p className={`text-xs font-semibold tracking-wide uppercase ${i === 0 ? "text-gold-soft" : "text-muted"}`}>{label(team)}</p>
+                    <p className={i === 0 ? "text-2xl font-semibold text-gold-soft" : "text-xl font-semibold"} data-testid={i === 0 ? "nak-record-pick" : undefined}>
+                      {team}
+                    </p>
+                    {oddsOf(team) && <p className="text-sm text-ink/85">{r.oddsAtPrediction}: <span className="font-semibold tabular-nums">{oddsOf(team)}</span></p>}
+                    <p className={`text-3xl font-bold tabular-nums ${i === 0 ? "text-emerald-300" : "text-ink/85"}`}>{i === 0 ? PICK_WIN_PERCENT : OTHER_WIN_PERCENT}%</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-5 sm:p-6" data-testid="nak-record-outcome">
-            <p className="text-sm">
-              <span className="text-muted">{r.winnerIs}:</span> <span className="font-semibold">{record.result ? (record.winner ?? "—") : r.resultPending}</span>
-            </p>
-            {record.result && <ResultBadge result={record.result} big />}
-          </div>
-          <p className="border-t border-line px-5 py-3 text-xs text-muted">{r.predictedAt(when(record.predictedAt))}</p>
-        </>
+              <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:px-6" data-testid="nak-record-outcome">
+                <p className="text-sm">
+                  <span className="text-muted">{r.winnerIs}:</span> <span className="font-semibold">{record.result ? (record.winner ?? "—") : r.resultPending}</span>
+                </p>
+                {record.result && <ResultBadge result={record.result} big />}
+              </div>
+              <p className="px-5 pb-4 text-xs text-muted sm:px-6">{r.predictedAt(when(record.predictedAt))}</p>
+            </div>
+          );
+        })
       )}
     </section>
   );
 }
 
-/** What every visitor sees: each team, its odds label (favourite / non-favourite) and its chance per the astrologer. */
-function ResultCard({ reading, when }: { reading: MatchReading; when: (ms: number) => string }) {
-  const { t } = useI18n();
+/**
+ * What every visitor sees, the three ways to predict the match: the match kundli (a link to the KP
+ * chart of the match start), the default rule (10 minutes after the toss) and the pattern (15
+ * minutes after the toss, when the astrologer has one for the time play begins). Each way that
+ * names a team shows both teams, their odds label and 65% / 35%.
+ */
+function ResultCard({
+  reading,
+  when,
+  clock,
+  now,
+  busy,
+  onPatternCheck,
+}: {
+  reading: MatchReading;
+  when: (ms: number) => string;
+  clock: (ms: number) => string;
+  now: number;
+  busy: boolean;
+  onPatternCheck: () => void;
+}) {
+  const { lang, t } = useI18n();
   const n = t.nakDasha;
   const r = n.read;
-  const { pick, oddsFavourite } = reading;
+  const w = n.way;
+  const { rule, pattern, oddsFavourite } = reading;
   const team = (s: Side) => reading.teams[s - 1];
   const label = (s: Side) => (oddsFavourite === null ? r.noOdds : s === oddsFavourite ? r.favouriteTitle : r.nonFavourite);
-  const box = (s: Side, main: boolean) => (
-    <div className={`space-y-3 p-5 sm:p-6 ${main ? "bg-gold/10" : "bg-navy"}`} data-testid={main ? "nak-pick" : "nak-other"}>
-      <p className={`flex items-center gap-2 text-xs font-semibold tracking-wide uppercase ${main ? "text-gold-soft" : "text-muted"}`} data-testid={main ? "nak-pick-label" : "nak-other-label"}>
+  /** One team's box; `id` "nak" for the default rule (nak-pick, nak-other…), "nak-pat" for the pattern. */
+  const box = (s: Side, main: boolean, id: string) => (
+    <div className={`space-y-3 p-5 sm:p-6 ${main ? "bg-gold/10" : "bg-navy"}`} data-testid={main ? `${id}-pick` : `${id}-other`}>
+      <p className={`flex items-center gap-2 text-xs font-semibold tracking-wide uppercase ${main ? "text-gold-soft" : "text-muted"}`} data-testid={main ? `${id}-pick-label` : `${id}-other-label`}>
         {main ? <Trophy className="h-4 w-4" aria-hidden /> : <TrendingDown className="h-4 w-4" aria-hidden />} {label(s)}
       </p>
-      <p className={main ? "text-3xl font-semibold text-gold-soft sm:text-4xl" : "text-2xl font-semibold"} data-testid={main ? "nak-pick-team" : "nak-other-team"}>{team(s)}</p>
+      <p className={main ? "text-3xl font-semibold text-gold-soft sm:text-4xl" : "text-2xl font-semibold"} data-testid={main ? `${id}-pick-team` : `${id}-other-team`}>{team(s)}</p>
       {reading.odds && (
-        <p className="text-sm text-ink/85" data-testid={main ? "nak-pick-odds" : "nak-other-odds"}>
+        <p className="text-sm text-ink/85" data-testid={main ? `${id}-pick-odds` : `${id}-other-odds`}>
           {r.odds}: <span className="font-semibold tabular-nums">{reading.odds[s - 1].toFixed(2)}</span>
         </p>
       )}
       <p className="flex items-baseline gap-2">
-        <span className={main ? "text-4xl font-bold tabular-nums text-emerald-300" : "text-3xl font-bold tabular-nums text-ink/85"} data-testid={main ? "nak-pick-percent" : "nak-other-percent"}>
+        <span className={main ? "text-4xl font-bold tabular-nums text-emerald-300" : "text-3xl font-bold tabular-nums text-ink/85"} data-testid={main ? `${id}-pick-percent` : `${id}-other-percent`}>
           {main ? PICK_WIN_PERCENT : OTHER_WIN_PERCENT}%
         </span>
         <span className="text-sm text-ink/85">{r.winChance}</span>
       </p>
     </div>
+  );
+  const head = (num: number, icon: React.ReactNode, title: string, whenText: string, body: string) => (
+    <div className="space-y-1 p-5 pb-3 sm:px-6">
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold/15 text-sm font-bold text-gold-soft">{num}</span>
+        <span className="flex items-center gap-1.5 text-base font-semibold">{icon} {title}</span>
+        <span className="chip bg-white/10 text-xs"><Clock className="h-3 w-3" aria-hidden /> {whenText}</span>
+      </p>
+      <p className="text-sm text-muted">{body}</p>
+    </div>
+  );
+  const kundliHref = localePath(lang, `/kp-chart?match=${encodeURIComponent(`${reading.teams[0]} vs ${reading.teams[1]}`)}&at=${reading.at}`);
+  const patternReady = pattern.status !== "later" || pattern.opensAt === null || now >= pattern.opensAt;
+  const checkButton = (
+    <button type="button" className="btn-ghost" disabled={busy || !patternReady} onClick={onPatternCheck} data-testid="nak-pattern-check">
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />} {w.patternCheck}
+    </button>
   );
   return (
     <section className="card overflow-hidden" aria-labelledby="nak-result" data-testid="nak-result">
@@ -574,15 +659,56 @@ function ResultCard({ reading, when }: { reading: MatchReading; when: (ms: numbe
             <span className="text-muted">{r.oddsFavouriteIs}:</span> <span className="font-semibold">{team(oddsFavourite)}</span>
           </p>
         )}
+        <p className="pt-1 text-xs font-semibold tracking-wide text-gold uppercase">{w.title}</p>
       </div>
-      {pick.status === "pick" ? (
-        <div className="grid gap-px bg-line sm:grid-cols-2">
-          {box(pick.team, true)}
-          {box(otherSide(pick.team), false)}
+
+      <div className="border-b border-line" data-testid="nak-way-kundli">
+        {head(1, <Compass className="h-4 w-4 text-gold-soft" aria-hidden />, w.kundliTitle, w.kundliWhen, w.kundliBody)}
+        <div className="px-5 pb-5 sm:px-6">
+          <Link href={kundliHref} className="btn-gold" data-testid="nak-kundli">
+            <Compass className="h-4 w-4" aria-hidden /> {w.kundliButton}
+          </Link>
         </div>
-      ) : (
-        <p className="p-5 text-sm sm:p-6" data-testid="nak-no-pick">
-          {pick.status === "toss" ? r.waitToss : r.noPick}
+      </div>
+
+      <div className="border-b border-line" data-testid="nak-way-rule">
+        {head(2, <ScrollText className="h-4 w-4 text-gold-soft" aria-hidden />, w.ruleTitle, w.ruleWhen, w.ruleBody)}
+        {rule.status === "pick" ? (
+          <div className="grid gap-px bg-line sm:grid-cols-2">
+            {box(rule.team, true, "nak")}
+            {box(otherSide(rule.team), false, "nak")}
+          </div>
+        ) : (
+          <p className="px-5 pb-5 text-sm sm:px-6" data-testid="nak-no-pick">{w.ruleNone}</p>
+        )}
+      </div>
+
+      <div data-testid="nak-way-pattern" data-status={pattern.status}>
+        {head(3, <Sparkles className="h-4 w-4 text-gold-soft" aria-hidden />, w.patternTitle, w.patternWhen, w.patternBody)}
+        {pattern.status === "pick" ? (
+          <div className="grid gap-px bg-line sm:grid-cols-2">
+            {box(pattern.team, true, "nak-pat")}
+            {box(otherSide(pattern.team), false, "nak-pat")}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-5 sm:px-6">
+            <p className="text-sm" data-testid="nak-pattern-note">
+              {pattern.status === "later"
+                ? pattern.opensAt === null
+                  ? w.patternLaterNoTime
+                  : w.patternLater(clock(pattern.opensAt))
+                : pattern.status === "toss"
+                  ? w.patternToss
+                  : w.patternNone}
+            </p>
+            {(pattern.status === "later" || pattern.status === "toss") && checkButton}
+          </div>
+        )}
+      </div>
+
+      {rule.status === "pick" && pattern.status === "pick" && (
+        <p className={`border-t border-line px-5 py-3 text-sm font-semibold sm:px-6 ${rule.team === pattern.team ? "text-emerald-300" : "text-gold-soft"}`} data-testid="nak-ways-agree">
+          {rule.team === pattern.team ? w.agree : w.differ}
         </p>
       )}
       <p className="border-t border-line px-5 py-3 text-xs text-muted">{r.disclaimer}</p>

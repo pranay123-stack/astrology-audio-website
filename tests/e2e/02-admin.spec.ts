@@ -883,18 +883,21 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
   await expect(page.getByTestId("nak-result")).toBeVisible();
   await expect(page.getByTestId("nak-teams")).toContainText("Northern Districts");
-  // The visitor sees the two teams' chances (65% / 35%) or, when no pattern is given for the time
-  // (the recording is time-shifted and the e2e site has no odds key), that there is no prediction.
-  // Never the dasha, the pattern, the toss or the odds.
-  await expect(page.getByTestId("nak-pick").or(page.getByTestId("nak-no-pick"))).toBeVisible();
-  if (await page.getByTestId("nak-pick").isVisible()) {
-    await expect(page.getByTestId("nak-pick-percent")).toHaveText("65%");
-    await expect(page.getByTestId("nak-other-percent")).toHaveText("35%");
-    // No odds key on the e2e site, so neither team has a favourite label.
-    await expect(page.getByTestId("nak-pick-label")).toContainText("Odds not available");
+  // Three ways to predict it. 1: the match kundli, a link to the KP chart of the match start.
+  await expect(page.getByTestId("nak-kundli")).toHaveAttribute("href", /^\/kp-chart\?match=Northern%20Districts%20vs%20Central%20Districts&at=\d+$/);
+  // 2: the default rule needs the odds; the e2e site has no odds key, so it says so.
+  await expect(page.getByTestId("nak-way-rule").getByTestId("nak-no-pick")).toContainText("No match-winner odds");
+  // 3: the pattern (open: ESPN shows the match live). With a pattern for the time it names a team
+  // at 65% / 35%; otherwise it says there is none (the recording is time-shifted, so either).
+  const pattern = page.getByTestId("nak-way-pattern");
+  await expect(pattern.getByTestId("nak-pat-pick").or(pattern.getByTestId("nak-pattern-note"))).toBeVisible();
+  if (await pattern.getByTestId("nak-pat-pick").isVisible()) {
+    await expect(pattern.getByTestId("nak-pat-pick-percent")).toHaveText("65%");
+    await expect(pattern.getByTestId("nak-pat-other-percent")).toHaveText("35%");
   } else {
-    await expect(page.getByTestId("nak-no-pick")).toContainText("no prediction");
+    await expect(pattern.getByTestId("nak-pattern-note")).toContainText(/No pattern|toss/);
   }
+  // Never the dasha, the pattern itself, the toss or the odds.
   await expect(page.getByTestId("nak-toss-line")).toHaveCount(0);
   await expect(page.getByTestId("nak-market-line")).toHaveCount(0);
   await expect(page.getByTestId("nak-admin")).toHaveCount(0);
@@ -911,10 +914,12 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   // No tries left: the tool asks for the member sign-in and refuses on the server.
   const locked = page.getByTestId("tool-locked");
   await expect(locked).toContainText("Your free tries are used up");
-  // A fresh page has no saved results, so opening a match again asks the server, which refuses.
+  // A fresh page asks the server again: a match already opened stays free with no tries left (e.g. to
+  // see the pattern way when it opens). The recording has no fourth live match to show a refusal.
   await page.reload();
   await card("Northern Districts vs Central Districts").getByTestId("nak-show").click();
-  await expect(page.getByTestId("nak-error")).toContainText("free tries are used up");
+  await expect(page.getByTestId("nak-teams")).toContainText("Northern Districts");
+  await expect(page.getByTestId("nak-error")).toHaveCount(0);
   // Member sign-in needs Supabase; the e2e site runs in local mode, so it says so.
   await locked.getByLabel("Email").fill("member@example.com");
   await locked.getByLabel("Password").fill("whatever-123");
@@ -937,6 +942,17 @@ test("Tools: visitors get 3 free tries, then the member sign-in; the admin has f
   await expect(page.getByTestId("nak-admin")).toBeVisible();
   await expect(page.getByTestId("nak-name")).toBeVisible();
   await expect(page.getByTestId("nak-row").first()).toBeVisible();
+  // "Create match kundli" opens the KP chart form with the match and its start filled in (India's
+  // time until the ground's city is chosen).
+  const at = Number(new URL((await page.getByTestId("nak-kundli").getAttribute("href"))!, "http://x").searchParams.get("at"));
+  const ist = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date(at));
+  await page.getByTestId("nak-kundli").click();
+  await expect(page).toHaveURL(/\/kp-chart\?match=/);
+  await expect(page.getByTestId("kp-match-hint")).toBeVisible();
+  await expect(page.locator("#kp-name")).toHaveValue("Northern Districts vs Central Districts");
+  await expect(page.locator("#kp-date")).toHaveValue(ist.slice(0, 10));
+  await expect(page.locator("#kp-time")).toHaveValue(ist.slice(-8));
+  await gotoReady(page, "/nakshatra-dasha");
   // Finished matches stay open to the administrator.
   await card("Northern Districts Women vs Central Districts Women").getByTestId("nak-show").click();
   await expect(page.getByTestId("nak-teams")).toContainText("Northern Districts Women");

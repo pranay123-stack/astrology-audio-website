@@ -8,7 +8,7 @@ import { createKpChart } from "@/app/[lang]/kp-chart/actions";
 import type { BirthInput, KpChartResult } from "@/lib/kp/build";
 import { useI18n } from "@/lib/i18n/client";
 import { localePath } from "@/lib/i18n";
-import { formatOffset } from "@/lib/kp/time";
+import { formatOffset, utcToLocalFields } from "@/lib/kp/time";
 import { KpNotes, KpSharePanel, KpSignInCard, useKpAccount } from "./KpAccount";
 import { KpChartView } from "./KpChartView";
 import { ToolAccessBar, useToolAccess } from "./ToolAccess";
@@ -76,6 +76,8 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
   const [lon, setLon] = useState("");
   const [zone, setZone] = useState("Asia/Kolkata");
   const [offset, setOffset] = useState("");
+  /** A match kundli opened from Nakshatra Dasha (?match=A vs B&at=<UTC ms>): the start, kept in the chosen place's time. */
+  const [matchAt, setMatchAt] = useState<number | null>(null);
 
   /** Puts the chart's own link in the address bar (or the plain page for an unsaved chart). */
   const setUrl = (id: string | null) => {
@@ -103,6 +105,12 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
   };
 
   const choose = (p: Place) => {
+    // The match start as the ground's clocks show it.
+    if (matchAt !== null) {
+      const l = utcToLocalFields(matchAt, p.zone);
+      setDate(l.date);
+      setTime(l.time);
+    }
     setPlace(p);
     setLat(p.lat.toFixed(4));
     setLon(p.lon.toFixed(4));
@@ -216,6 +224,21 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
       // Out of free tries: the access bar above the form turns into the member sign-in.
       else window.scrollTo({ top: 0, behavior: "smooth" });
     });
+
+  // Opened from a match on Nakshatra Dasha: the match name and its start (in India's time until the ground is chosen).
+  useEffect(() => {
+    if (initialId) return;
+    const q = new URLSearchParams(window.location.search);
+    const at = Number(q.get("at"));
+    if (!Number.isFinite(at) || at <= 0) return;
+    const l = utcToLocalFields(at, "Asia/Kolkata");
+    // Read from the address once, after the first render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMatchAt(at);
+    setName((q.get("match") ?? "").slice(0, 80));
+    setDate(l.date);
+    setTime(l.time);
+  }, [initialId]);
 
   // Opened by its link: load the chart once the visitor's session is known (again after signing in).
   const userId = account.user?.id;
@@ -397,14 +420,19 @@ export function KpChartApp({ initialId }: { initialId?: string }) {
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor="kp-date" className="label">{k.date}</label>
-          <input id="kp-date" type="date" required className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input id="kp-date" type="date" required className="input" value={date} onChange={(e) => (setDate(e.target.value), setMatchAt(null))} />
         </div>
         <div>
           <label htmlFor="kp-time" className="label">{k.time}</label>
-          <input id="kp-time" type="time" step={1} required className="input" value={time} onChange={(e) => setTime(e.target.value)} />
+          <input id="kp-time" type="time" step={1} required className="input" value={time} onChange={(e) => (setTime(e.target.value), setMatchAt(null))} />
         </div>
       </div>
       <p className="-mt-3 text-xs text-muted">{k.timeHint}</p>
+      {matchAt !== null && (
+        <p className="-mt-2 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-sm text-gold-soft" data-testid="kp-match-hint">
+          {k.matchHint}
+        </p>
+      )}
 
       <div>
         <label htmlFor="kp-place" className="label">{k.place}</label>

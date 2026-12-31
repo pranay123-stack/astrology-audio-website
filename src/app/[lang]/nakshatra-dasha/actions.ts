@@ -8,14 +8,14 @@ import { liveMarket, lockedFavourite, predictMatch, type AdminDetail, type Marke
 import type { Side } from "@/lib/kp/match-verdict";
 import { espnMatch, espnMatches, type Match } from "@/lib/odds/espn";
 import { cardWindow, FORMAT_HOURS, matchCard, withToss, type MatchCard } from "@/lib/odds/espn-parse";
-import { predictionsFor, settledBetween, type PredictionRecord } from "@/lib/odds/predictions";
-import { summarizeAccuracy, type Accuracy } from "@/lib/kp/accuracy";
+import { predictionsFor, settledBetween, type MatchRecords, type PredictionRecord } from "@/lib/odds/predictions";
+import { accuracyByWay, type Accuracy, type AccuracyByWay } from "@/lib/kp/accuracy";
 import { recordedTosses, recordedTossesBetween } from "@/lib/odds/toss-store";
 import { rateLimit } from "@/lib/rate-limit";
 
 const HOUR_MS = 3_600_000;
 
-export type { Accuracy, AdminDetail, Market, MatchCard, MatchReading, PredictionRecord };
+export type { Accuracy, AccuracyByWay, AdminDetail, Market, MatchCard, MatchReading, MatchRecords, PredictionRecord };
 
 export type ListResponse =
   | { ok: true; matches: MatchCard[]; admin: boolean; now: number }
@@ -92,10 +92,10 @@ const Pick = z.object({ league: Id, event: Id, startMs: z.number().finite(), bro
 export type BrowserMatchInput = z.input<typeof BrowserMatch>;
 
 /**
- * The prediction for one match: the Nakshatra Dasha pattern of the period running when play
- * begins, turned into a team by the toss (ESPN), and for league matches the market favourite
- * (lower odds, The Odds API), which is more likely to lose. Open from 10 minutes after the toss
- * until the match ends (the administrator: any time). Uses one of a visitor's free tries; members
+ * The prediction for one match, two ways: the default rule (the market favourite, by The Odds API,
+ * is more likely to lose), open from 10 minutes after the toss, and the astrologer's Nakshatra
+ * Dasha pattern of the period running when play begins, turned into a team by the toss, from 15
+ * minutes after it. Until the match ends (the administrator: any time). Uses one of a visitor's free tries; members
  * and administrators have no limit. Only an administrator gets the dasha periods themselves.
  */
 export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchResponse> {
@@ -132,10 +132,11 @@ export async function readMatch(pick: z.input<typeof Pick>): Promise<MatchRespon
   if (!isAdmin && win === "toss") return { ok: false, closed: "toss", error: "The toss has not been announced yet. Please check again in a few minutes." };
   // Over when ESPN says so (a T20 often finishes inside its 4 hours) or its time is up.
   if (!isAdmin && win === "ended") return { ok: false, closed: "ended", error: "This match has ended, so there is no prediction." };
-  const gate = isAdmin ? { ok: true, access: await getToolAccess("nak") } : await spendTry("nak");
+  // One try per match: opening it again (e.g. for the pattern way 5 minutes later) is free.
+  const gate = isAdmin ? { ok: true, access: await getToolAccess("nak") } : await spendTry("nak", m.event);
   if (!gate.ok) return { ok: false, locked: true, error: "Your free tries are used up. Sign in as a member to continue.", access: gate.access };
 
-  const res = await predictMatch(m, c, tossRecord, { fromBrowser, browserTossNote: parsed.data.browser?.tossNote ?? null });
+  const res = await predictMatch(m, c, tossRecord, { fromBrowser, browserTossNote: parsed.data.browser?.tossNote ?? null, admin: isAdmin });
   if (!res.ok) return { ok: false, error: res.error };
   return { ok: true, reading: res.reading, admin: isAdmin ? res.admin : null, access: gate.access };
 }
@@ -175,7 +176,7 @@ const Events = z.array(Id).max(200);
  * The prediction records of these matches (free, no try): what was predicted when the prediction
  * opened and, once the match is over, whether it passed or failed. Never the dasha or the pattern.
  */
-export async function matchResults(events: string[]): Promise<Record<string, PredictionRecord>> {
+export async function matchResults(events: string[]): Promise<Record<string, MatchRecords>> {
   const parsed = Events.safeParse(events);
   if (!parsed.success) return {};
   if (!rateLimit(`nakresults:${await clientIp()}`, 120, 10 * 60 * 1000).ok) return {};
@@ -184,10 +185,10 @@ export async function matchResults(events: string[]): Promise<Record<string, Pre
 
 const Span = z.object({ from: z.number().finite(), to: z.number().finite() }).refine((r) => r.to > r.from && r.to - r.from <= 400 * 24 * HOUR_MS);
 
-/** Prediction accuracy by league and overall, for matches that started in this span (free). */
-export async function predictionAccuracy(span: { from: number; to: number }): Promise<Accuracy | null> {
+/** Prediction accuracy of each way (default rule, pattern) by league and overall, for matches that started in this span (free). */
+export async function predictionAccuracy(span: { from: number; to: number }): Promise<AccuracyByWay | null> {
   const parsed = Span.safeParse(span);
   if (!parsed.success) return null;
   if (!rateLimit(`nakaccuracy:${await clientIp()}`, 60, 10 * 60 * 1000).ok) return null;
-  return summarizeAccuracy(await settledBetween(parsed.data.from, parsed.data.to));
+  return accuracyByWay(await settledBetween(parsed.data.from, parsed.data.to));
 }
