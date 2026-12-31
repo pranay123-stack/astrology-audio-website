@@ -6,8 +6,8 @@ export type BatCall = "bat2Win" | "bat2" | "bat1" | "none";
 /**
  * The astrologer's patterns: the Nakshatra Dasha period (dasha / antar) running when play begins,
  * and the side it favours. Written exactly as given by the astrologer; pairs not listed have no
- * pattern yet and show a dash. (The Ketu dasha list of 2026-12-24/28 was for testing only and was
- * removed on 2026-12-31.)
+ * pattern yet and show a dash. (A first Ketu dasha list of 2026-12-24/28 was for testing only and was
+ * removed on 2026-12-31; the Ketu patterns below are the real ones, given afterwards.)
  */
 export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall>> = {
   // Sun dasha (Krittika, Uttara Phalguni, Uttara Ashadha), given by the astrologer 2026-12-31.
@@ -37,6 +37,10 @@ export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall
   "Me-Ma": "bat2",
   "Me-Ve": "bat2",
   "Me-Ra": "bat1",
+  // Ketu dasha (Ashwini, Magha, Mula), 2026-12-31.
+  "Ke-Me": "bat2",
+  "Ke-Ju": "bat2",
+  "Ke-Ra": "bat1",
 };
 
 export function matchPattern(dasha: DashaLord, antar: DashaLord): BatCall | null {
