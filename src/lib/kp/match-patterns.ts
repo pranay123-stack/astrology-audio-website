@@ -18,6 +18,13 @@ export const MATCH_PATTERNS: Partial<Record<`${DashaLord}-${DashaLord}`, BatCall
   "Ke-Ju": "none",
   "Ke-Sa": "none",
   "Ke-Me": "bat2Win", // 2026-12-28: "whenever Ketu/Mercury comes in running match time, 2nd Bat wins" (Aries, Leo, Sagittarius = all three Ketu nakshatras)
+  // Sun dasha (Krittika, Uttara Phalguni, Uttara Ashadha), given by the astrologer 2026-12-31.
+  // Sun/Moon, Sun/Mars and Sun/Mercury not given yet.
+  "Su-Su": "bat2",
+  "Su-Ve": "bat1",
+  "Su-Ju": "bat2",
+  "Su-Ra": "bat1",
+  "Su-Sa": "bat1",
 };
 
 export function matchPattern(dasha: DashaLord, antar: DashaLord): BatCall | null {
