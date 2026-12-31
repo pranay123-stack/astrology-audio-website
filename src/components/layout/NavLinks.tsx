@@ -9,7 +9,7 @@ import { useAudioPlayer } from "@/components/audio/AudioPlayerProvider";
 import { localePath, splitLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 import { AccountMenuItems } from "./AccountButton";
-import { COURSE_URL, learnPath, type MenuNode } from "./nav";
+import { learnPath, type MenuNode } from "./nav";
 import { groupMenu, menuIcon, quickLinks, quickLinksNested, type NavEntry } from "./navGroups";
 
 /** `pathname` is the public URL (possibly /hi/...); `href` is language-free. */
@@ -213,29 +213,12 @@ function DesktopNavInner({ pathname, menu }: { pathname: string; menu: MenuNode[
     <nav aria-label={t.nav.main} className="hidden min-w-0 flex-1 nav:block">
       <ul className="flex items-center justify-center gap-1">
         {groupMenu(menu).map((entry) => {
-          if (entry.kind === "link") {
-            const link = (
+          if (entry.kind === "link")
+            return (
               <li key={entry.node.key}>
                 <MenuLink node={entry.node} className={top(isCurrent(pathname, entry.node))} />
               </li>
             );
-            if (entry.node.key !== "contact") return link;
-            // The course portal, set apart in gold just before Contact.
-            return [
-              <li key="course">
-                <a
-                  href={COURSE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-3.5 py-2 text-[15px] font-semibold whitespace-nowrap text-gold-soft transition hover:bg-gold hover:text-night"
-                  data-testid="menu-course"
-                >
-                  <GraduationCap className="h-4 w-4" aria-hidden /> {t.nav.course}
-                </a>
-              </li>,
-              link,
-            ];
-          }
           const isOpen = open === entry.key;
           return (
             <li
@@ -344,14 +327,9 @@ export function MobileNav({ menu }: { menu: MenuNode[] }) {
           className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-line bg-night pb-20 shadow-2xl"
         >
           <div className="container-page space-y-5 py-4">
-            <div className="grid grid-cols-2 gap-2">
-              <Link href={href(learnPath(t.learn.subject))} className="btn-gold justify-center" data-testid="mobile-learn">
-                <GraduationCap className="h-4 w-4" aria-hidden /> {t.nav.joinCourse}
-              </Link>
-              <a href={COURSE_URL} target="_blank" rel="noopener noreferrer" className="btn-ghost justify-center" data-testid="mobile-course">
-                <ExternalLink className="h-4 w-4" aria-hidden /> {t.nav.courseLogin}
-              </a>
-            </div>
+            <Link href={href(learnPath(t.learn.subject))} className="btn-gold w-full justify-center" data-testid="mobile-learn">
+              <GraduationCap className="h-4 w-4" aria-hidden /> {t.nav.joinCourse}
+            </Link>
             {groupMenu(menu).map((entry) =>
               entry.kind === "link" ? null : (
                 <section key={entry.key} aria-labelledby={`mobile-group-${entry.key}`} data-testid={`mobile-group-${entry.key}`}>

@@ -50,11 +50,11 @@ test("home page shows the main sections and the sample-content notice", async ({
       .map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? -1),
   );
   expect(order.every((y, i) => y > 0 && (i === 0 || y > order[i - 1])), JSON.stringify(order)).toBe(true);
-  // The menu, grouped so it fits one line: one dropdown per kind of visitor, then the course portal and Contact.
+  // The menu, grouped so it fits one line: one dropdown per kind of visitor, then Contact (no Student login button).
   const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
-  expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Student login", "Contact"]);
+  expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Contact"]);
   expect(await main.getByRole("button").allInnerTexts()).toEqual(["Course", "Learn", "Research"]);
-  await expect(main.getByTestId("menu-course")).toHaveAttribute("href", "https://appastrocricket.com");
+  await expect(main.getByTestId("menu-course")).toHaveCount(0);
   // The hero's main button is joining the course, then today's practice match (part of the course).
   await expect(page.getByTestId("hero-predict")).toHaveAttribute("href", "/nakshatra-dasha");
   await expect(page.getByTestId("hero-learn")).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
@@ -271,7 +271,7 @@ test("mobile menu opens and navigates", async ({ page }) => {
   // The menu, grouped like the header, each page with a line on what it holds.
   await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.getByTestId("mobile-learn")).toBeVisible();
-  await expect(page.getByTestId("mobile-course")).toHaveAttribute("href", "https://appastrocricket.com");
+  await expect(page.getByTestId("mobile-course")).toHaveCount(0);
   for (const g of ["course", "learn", "research"]) await expect(page.getByTestId(`mobile-group-${g}`)).toBeVisible();
   await page.locator("#mobile-menu").getByTestId("menu-item-astroCricket").click();
   await expect(page).toHaveURL(/\/astro-cricket$/);
