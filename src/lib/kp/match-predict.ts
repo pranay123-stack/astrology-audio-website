@@ -38,7 +38,7 @@ export type Market =
 /** For the administrator only: the Nakshatra Dasha of the match, its pattern and the toss. */
 export interface AdminDetail {
   windows: NakshatraWindow[];
-  /** "Ke-Me" → its call, for the main periods that run in these nakshatras. */
+  /** "Su-Ve" → its call, for the main periods that run in these nakshatras. */
   calls: Record<string, BatCall>;
   /** The pattern of the period running when play begins. */
   call: BatCall | null;
