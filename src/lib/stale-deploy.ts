@@ -7,7 +7,10 @@ import { useEffect } from "react";
  * navigation can ask for code files or server actions that no longer exist, which surfaces as an
  * error. These errors are cured by loading the page again, so do that once (not in a loop).
  */
-const STALE = /ChunkLoadError|Loading chunk|Loading CSS chunk|dynamically imported module|Failed to find Server Action|older or newer deployment/i;
+// Next 16 reports an action the new server no longer has as `UnrecognizedActionError: Server Action "…" was
+// not found on the server`; older versions said "Failed to find Server Action".
+const STALE =
+  /ChunkLoadError|Loading chunk|Loading CSS chunk|dynamically imported module|UnrecognizedActionError|Server Action .* was not found on the server|failed-to-find-server-action|Failed to find Server Action|older or newer deployment/i;
 const KEY = "stale-deploy-reload";
 
 export function isStaleDeployError(error: Error): boolean {

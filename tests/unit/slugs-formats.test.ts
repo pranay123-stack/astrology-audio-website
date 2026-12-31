@@ -76,7 +76,11 @@ describe("errors after a new deployment", () => {
     expect(isStaleDeployError(err("ChunkLoadError", "Loading chunk 123 failed."))).toBe(true);
     expect(isStaleDeployError(err("TypeError", "Failed to fetch dynamically imported module: /_next/static/chunks/x.js"))).toBe(true);
     expect(isStaleDeployError(err("Error", 'Failed to find Server Action "abc". This request might be from an older or newer deployment.'))).toBe(true);
+    // Next 16's own wording (the error the live site showed after a deploy, 2027-01-01).
+    expect(isStaleDeployError(err("UnrecognizedActionError", 'Server Action "7f3a" was not found on the server. \nRead more: https://nextjs.org/docs/messages/failed-to-find-server-action'))).toBe(true);
+    expect(isStaleDeployError(err("Error", 'Server Action "7f3a" was not found on the server.'))).toBe(true);
     expect(isStaleDeployError(err("Error", "Database unreachable"))).toBe(false);
+    expect(isStaleDeployError(err("Error", "This match could not be found. Please reload the list."))).toBe(false);
   });
 });
 
