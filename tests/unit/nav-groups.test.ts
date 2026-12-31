@@ -7,22 +7,30 @@ describe("grouped header menu", () => {
   const menu = siteMenu({ showPremium: true, youtube: "https://youtube.com/@x" });
   const entries = groupMenu(menu);
 
-  it("is Home, then Course, Learn and Research dropdowns, then Contact", () => {
-    expect(entries.map((e) => (e.kind === "link" ? e.node.key : e.key))).toEqual(["home", "course", "learn", "research", "contact"]);
+  it("is Home, then Matches, Course, Research and Learn dropdowns, then Contact (the Consult button)", () => {
+    expect(entries.map((e) => (e.kind === "link" ? e.node.key : e.key))).toEqual(["home", "matches", "course", "research", "learn", "contact"]);
   });
 
-  it("holds every page of the astrologer's menu exactly once, plus Join the course and Research's Fixing and KP chart shortcuts", () => {
-    const group = (k: string) => entries.find((e) => e.kind === "group" && e.key === k)!;
-    const research = group("research");
-    const shortcuts = research.kind === "group" ? research.items.slice(-2) : [];
-    expect(shortcuts).toMatchObject([{ key: "fixing", href: "/horoscope-research/fixing" }, { key: "kpChart", href: "/kp-chart" }]);
-    const shown = entries.flatMap((e) => (e.kind === "link" ? [e.node.key] : e.items.filter((n) => !shortcuts.includes(n) && n.key !== "joinCourse").map((n) => n.key)));
-    expect(shown.sort()).toEqual(menu.map((m) => m.key).sort());
-    expect(new Set(shown).size).toBe(shown.length);
-    // The match tools are part of the course: Course opens with joining it, then its live match practice.
-    expect(group("course")).toMatchObject({
-      items: [{ key: "joinCourse" }, { key: "latestMatches" }, { key: "nakshatraDasha" }, { key: "kpChart" }, { key: "predictionRecords" }, { key: "testimonials" }],
-    });
+  const group = (k: string) => {
+    const g = entries.find((e) => e.kind === "group" && e.key === k);
+    return g && g.kind === "group" ? g.items : [];
+  };
+
+  it("gives punters, students and researchers each their own dropdown; the prediction panel is in all three", () => {
+    // Punters: the prediction panel, every match, the record, the messages, and asking for a prediction.
+    expect(group("matches").map((n) => n.key)).toEqual(["nakshatraDasha", "latestMatches", "predictionRecords", "testimonials", "getPrediction"]);
+    // Students: everything of the course, the student login last.
+    expect(group("course").map((n) => n.key)).toEqual(["joinCourse", "courseTeaching", "nakshatraDasha", "latestMatches", "kpChart", "predictionRecords", "studentLogin"]);
+    expect(group("course").at(-1)).toMatchObject({ href: "https://appastrocricket.com", external: true });
+    // The research tools.
+    expect(group("research").map((n) => n.key)).toEqual(["kpChart", "nakshatraDasha", "research", "fixing", "futureResearch"]);
+    expect(group("research")[3]).toMatchObject({ href: "/horoscope-research/fixing" });
+    expect(group("learn").map((n) => n.key)).toEqual(["astrology", "astroCricket", "book", "rules", "premium", "krishna"]);
+    // Matches in Course is the same page with its leagues.
+    expect(group("course")[3]).toBe(menu.find((m) => m.key === "latestMatches"));
+    // Every page of the astrologer's menu is somewhere in the header.
+    const shown = new Set(entries.flatMap((e) => (e.kind === "link" ? [e.node.key] : e.items.map((n) => n.key))));
+    for (const m of menu) expect(shown, m.key).toContain(m.key);
   });
 
   it("puts a menu item it does not know under Learn, so nothing goes missing", () => {

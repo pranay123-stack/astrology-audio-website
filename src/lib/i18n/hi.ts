@@ -27,9 +27,14 @@ export const hi: Dict = {
     course: "स्टूडेंट लॉगिन",
     courseLogin: "स्टूडेंट लॉगिन",
     joinCourse: "कोर्स जॉइन करें",
-    groups: { course: "कोर्स", learn: "सीखें", research: "शोध" },
+    groups: { matches: "मैच", course: "कोर्स", research: "शोध", learn: "फ़्री सीखें" },
+    consult: "परामर्श",
+    predictionSubject: "मैच प्रेडिक्शन परामर्श",
     desc: {
       joinCourse: "लेसन, तीनों कुंडलियाँ और लाइव मैच प्रैक्टिस",
+      getPrediction: "ज्योतिषी जी से मैच प्रेडिक्शन लें",
+      courseTeaching: "मैच दर मैच लेसन, कोर्स के क्रम में",
+      studentLogin: "कोर्स के छात्रों का पोर्टल",
       latestMatches: "हर मैच एक जगह: ऑडियो, वीडियो, कुंडली, प्रेडिक्शन",
       predictionRecords: "कोर्स के नतीजे: हर भविष्यवाणी, पास या फ़ेल",
       testimonials: "स्टूडेंट्स और फ़ॉलोअर्स के संदेश",
@@ -43,7 +48,7 @@ export const hi: Dict = {
       research: "मैच और खिलाड़ियों की कुंडली",
       futureResearch: "फ़ुटबॉल, शेयर बाज़ार, बिटकॉइन, लॉटरी",
       kpChart: "पहली कुंडली: मैच शुरू होने (या जन्म) की KP कुंडली",
-      nakshatraDasha: "कोर्स प्रैक्टिस: हर लाइव T20 पर दूसरी और तीसरी कुंडली",
+      nakshatraDasha: "प्रेडिक्शन पैनल: हर लाइव T20 पर दूसरी और तीसरी कुंडली",
     },
     bottomMatches: "कोर्स",
     bottomChart: "KP चार्ट",
@@ -606,6 +611,8 @@ export const hi: Dict = {
 
   menu: {
     joinCourse: "कोर्स जॉइन करें",
+    getPrediction: "मैच प्रेडिक्शन लें",
+    studentLogin: "स्टूडेंट लॉगिन",
     home: "होम",
     astrology: "ज्योतिष",
     planetsBhav: "12 ग्रह और 12 भाव",

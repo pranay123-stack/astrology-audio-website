@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Compass, ExternalLink, GraduationCap, House, Languages, Menu, Moon, X } from "lucide-react";
+import { ChevronDown, Compass, ExternalLink, GraduationCap, House, Languages, Menu, MessageCircle, Moon, X } from "lucide-react";
 import { useAudioPlayer } from "@/components/audio/AudioPlayerProvider";
 import { localePath, splitLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
@@ -87,21 +87,22 @@ function MenuLink({ node, className, onNavigate }: { node: MenuNode; className: 
     );
   }
   return (
-    <Link href={href(menuHref(node, t.learn.subject))} className={className} onClick={onNavigate}>
+    <Link href={href(menuHref(node, t))} className={className} onClick={onNavigate}>
       {t.menu[node.key]}
     </Link>
   );
 }
 
 /** Where a menu item goes: "Join the course" opens the contact form with the subject in the page's language. */
-const menuHref = (node: MenuNode, subject: string) => (node.key === "joinCourse" ? learnPath(subject) : node.href);
+const menuHref = (node: MenuNode, t: { learn: { subject: string }; nav: { predictionSubject: string } }) =>
+  node.key === "joinCourse" ? learnPath(t.learn.subject) : node.key === "getPrediction" ? learnPath(t.nav.predictionSubject) : node.href;
 
 /** A page in a dropdown or the phone menu: icon, name and one line on what it holds. */
 function ItemLink({ node, onNavigate, active }: { node: MenuNode; onNavigate?: () => void; active?: boolean }) {
   const { t, href } = useI18n();
   const desc = (t.nav.desc as Partial<Record<string, string>>)[node.key];
-  return (
-    <Link href={href(menuHref(node, t.learn.subject))} onClick={onNavigate} className="group flex items-start gap-3 rounded-xl p-2 hover:bg-white/5" data-testid={`menu-item-${node.key}`}>
+  const body = (
+    <>
       <span
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
           active ? "border-gold bg-gold/25 text-gold-soft" : "border-gold/30 bg-gold/10 text-gold-soft group-hover:border-gold/60 group-hover:bg-gold/20"
@@ -110,12 +111,29 @@ function ItemLink({ node, onNavigate, active }: { node: MenuNode; onNavigate?: (
         {menuIcon(node.key, "h-5 w-5")}
       </span>
       <span className="min-w-0">
-        <span className={`block font-semibold leading-tight ${active ? "text-gold-soft" : "text-ink group-hover:text-gold-soft"}`}>{t.menu[node.key]}</span>
+        <span className={`block font-semibold leading-tight ${active ? "text-gold-soft" : "text-ink group-hover:text-gold-soft"}`}>
+          {t.menu[node.key]}
+          {node.external && <ExternalLink className="ml-1 inline h-3.5 w-3.5 opacity-70" aria-hidden />}
+        </span>
         {desc && <span className="mt-0.5 block text-xs leading-snug text-muted">{desc}</span>}
       </span>
+    </>
+  );
+  const cls = "group flex items-start gap-3 rounded-xl p-2 hover:bg-white/5";
+  // The course portal is another site: a new tab, and no language prefix.
+  if (node.external)
+    return (
+      <a href={node.href} target="_blank" rel="noopener noreferrer" onClick={onNavigate} className={cls} data-testid={`menu-item-${node.key}`}>
+        {body}
+      </a>
+    );
+  return (
+    <Link href={href(menuHref(node, t))} onClick={onNavigate} className={cls} data-testid={`menu-item-${node.key}`}>
+      {body}
     </Link>
   );
 }
+
 
 /** Small links to a page's parts (e.g. BBL, IPL, T20, ODI), under the page in a dropdown. */
 function QuickLinks({ node, onNavigate }: { node: MenuNode; onNavigate?: () => void }) {
@@ -176,7 +194,7 @@ function DesktopNavWithPath({ menu }: { menu: MenuNode[] }) {
  * on keyboard focus, or with a tap (touch screens).
  */
 function DesktopNavInner({ pathname, menu }: { pathname: string; menu: MenuNode[] }) {
-  const { t } = useI18n();
+  const { t, href } = useI18n();
   const [open, setOpen] = useState<string | null>(null);
   // How the open group was opened. A click opens a group; only a second click on a group a click
   // opened closes it, so a click on a group the pointer (or a page loading under it) already opened
@@ -214,7 +232,18 @@ function DesktopNavInner({ pathname, menu }: { pathname: string; menu: MenuNode[
       <ul className="flex items-center justify-center gap-1">
         {groupMenu(menu).map((entry) => {
           if (entry.kind === "link")
-            return (
+            return entry.node.key === "contact" ? (
+              // Contact is the gold Consult button: punters ask for a prediction, students about the course.
+              <li key="contact">
+                <Link
+                  href={href(entry.node.href)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-3.5 py-2 text-[15px] font-semibold whitespace-nowrap text-gold-soft transition hover:bg-gold hover:text-night"
+                  data-testid="menu-consult"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden /> {t.nav.consult}
+                </Link>
+              </li>
+            ) : (
               <li key={entry.node.key}>
                 <MenuLink node={entry.node} className={top(isCurrent(pathname, entry.node))} />
               </li>

@@ -6,6 +6,7 @@ import {
   Crown,
   Flower2,
   GraduationCap,
+  KeyRound,
   MessageSquareQuote,
   Moon,
   Orbit,
@@ -18,81 +19,63 @@ import {
 } from "lucide-react";
 import { createElement } from "react";
 import type { Dict } from "@/lib/i18n";
-import type { MenuNode } from "./nav";
+import { COURSE_URL, type MenuNode } from "./nav";
 
 type MenuKey = keyof Dict["menu"];
 
 /**
- * The header's three dropdowns: Course (the astrologer's course, with its Matches, every match in one
- * place, and its live match practice: the three kundlis, the KP chart and the record), Learn (free lessons) and Research (astrologers). The
- * match tools are part of the course, never a separate prediction service. Home, the Student login
- * button and Contact stay plain links around them.
+ * The header's four dropdowns, one per kind of visitor:
+ *   Matches  – for punters: the prediction panel, every match, the record and the messages, and
+ *              asking the astrologer for a prediction;
+ *   Course   – for students: joining, the lessons and every match tool of the course;
+ *   Research – the astrologer's research tools: KP chart, Nakshatra Dasha, horoscope research;
+ *   Learn    – free lessons.
+ * A page can sit in more than one dropdown (the prediction panel is in Matches, Course and Research).
+ * Home and Contact (the gold Consult button) stay plain links around them.
  */
-export const NAV_GROUPS = ["course", "learn", "research"] as const;
+export const NAV_GROUPS = ["matches", "course", "research", "learn"] as const;
 export type NavGroupKey = (typeof NAV_GROUPS)[number];
 
-/**
- * Which menu item goes in which dropdown, in the order shown there. The menu itself (siteMenu) keeps the
- * astrologer's items in his order; the header only groups them, so Admin, the footer and every page link
- * stay as they are.
- */
-const GROUP_OF: Partial<Record<MenuKey, NavGroupKey>> = {
-  latestMatches: "course",
-  nakshatraDasha: "course",
-  kpChart: "course",
-  predictionRecords: "course",
-  testimonials: "course",
-  astroCricket: "learn",
-  astrology: "learn",
-  book: "learn",
-  rules: "learn",
-  premium: "learn",
-  krishna: "learn",
-  research: "research",
-  futureResearch: "research",
-};
-const ORDER = Object.keys(GROUP_OF);
-const rank = (n: MenuNode) => {
-  const i = ORDER.indexOf(n.key);
-  return i < 0 ? ORDER.length : i;
+/** Each dropdown's pages, in the order shown. */
+const GROUPS: Record<NavGroupKey, MenuKey[]> = {
+  matches: ["nakshatraDasha", "latestMatches", "predictionRecords", "testimonials", "getPrediction"],
+  course: ["joinCourse", "courseTeaching", "nakshatraDasha", "latestMatches", "kpChart", "predictionRecords", "studentLogin"],
+  research: ["kpChart", "nakshatraDasha", "research", "fixing", "futureResearch"],
+  learn: ["astrology", "astroCricket", "book", "rules", "premium", "krishna"],
 };
 
-/** Shown first in a dropdown: the Course one opens with joining the course (the contact form, see MenuLink). */
-const LEADS: Partial<Record<NavGroupKey, MenuNode[]>> = {
-  course: [{ key: "joinCourse", href: "/contact#questionnaire" }],
-};
-
-/** Shortcuts shown in a dropdown besides its own items: astrologers also want the KP chart and the Fixing matches. */
-const SHORTCUTS: Partial<Record<NavGroupKey, MenuNode[]>> = {
-  research: [
-    { key: "fixing", href: "/horoscope-research/fixing" },
-    { key: "kpChart", href: "/kp-chart" },
-  ],
+/** Dropdown pages that are not top-level items of the site menu. */
+const EXTRA: Partial<Record<MenuKey, MenuNode>> = {
+  joinCourse: { key: "joinCourse", href: "/contact#questionnaire" },
+  getPrediction: { key: "getPrediction", href: "/contact#questionnaire" },
+  courseTeaching: { key: "courseTeaching", href: "/matches#course-teaching" },
+  studentLogin: { key: "studentLogin", href: COURSE_URL, external: true },
+  fixing: { key: "fixing", href: "/horoscope-research/fixing" },
 };
 
 export type NavEntry = { kind: "link"; node: MenuNode } | { kind: "group"; key: NavGroupKey; items: MenuNode[] };
 
 /**
- * Home, Course, Learn, Research, Contact. A menu item not listed in GROUP_OF goes under Learn,
- * so a page added to the menu later is never missing from the header.
+ * Home, Matches, Course, Research, Learn, Contact. A menu item in no dropdown goes under Learn,
+ * so a page added to the menu later is never missing from the header. (Premium is listed only
+ * while the menu has it.)
  */
 export function groupMenu(menu: MenuNode[]): NavEntry[] {
-  const groups = new Map<NavGroupKey, MenuNode[]>(NAV_GROUPS.map((g) => [g, []]));
-  let home: MenuNode | undefined;
-  let contact: MenuNode | undefined;
-  for (const node of menu) {
-    if (node.key === "home") home = node;
-    else if (node.key === "contact") contact = node;
-    else groups.get(GROUP_OF[node.key] ?? "learn")!.push(node);
-  }
-  for (const items of groups.values()) items.sort((a, b) => rank(a) - rank(b));
-  for (const [g, extra] of Object.entries(SHORTCUTS) as [NavGroupKey, MenuNode[]][]) groups.get(g)!.push(...extra);
-  for (const [g, lead] of Object.entries(LEADS) as [NavGroupKey, MenuNode[]][]) groups.get(g)!.unshift(...lead);
-  return [
-    ...(home ? [{ kind: "link" as const, node: home }] : []),
-    ...NAV_GROUPS.map((key) => ({ kind: "group" as const, key, items: groups.get(key)! })),
-    ...(contact ? [{ kind: "link" as const, node: contact }] : []),
-  ];
+  const byKey = new Map(menu.map((n) => [n.key, n]));
+  const placed = new Set<string>(Object.values(GROUPS).flat());
+  const groups = NAV_GROUPS.map((key) => ({
+    kind: "group" as const,
+    key,
+    items: GROUPS[key].flatMap((k) => {
+      const n = byKey.get(k) ?? EXTRA[k];
+      return n ? [n] : [];
+    }),
+  }));
+  const learn = groups.find((g) => g.key === "learn")!;
+  for (const n of menu) if (n.key !== "home" && n.key !== "contact" && !placed.has(n.key)) learn.items.push(n);
+  const home = byKey.get("home");
+  const contact = byKey.get("contact");
+  return [...(home ? [{ kind: "link" as const, node: home }] : []), ...groups, ...(contact ? [{ kind: "link" as const, node: contact }] : [])];
 }
 
 /**
@@ -113,6 +96,9 @@ export const quickLinksNested = (node: MenuNode) => node.key === "latestMatches"
 /** An icon for every page in the menu. */
 export const MENU_ICONS: Partial<Record<MenuKey, LucideIcon>> = {
   joinCourse: GraduationCap,
+  getPrediction: Sparkles,
+  courseTeaching: GraduationCap,
+  studentLogin: KeyRound,
   latestMatches: Radio,
   predictionRecords: ClipboardList,
   testimonials: MessageSquareQuote,

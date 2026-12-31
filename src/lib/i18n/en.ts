@@ -26,10 +26,17 @@ export const en = {
     course: "Student login",
     courseLogin: "Student login",
     joinCourse: "Join the course",
-    groups: { course: "Course", learn: "Learn", research: "Research" },
+    groups: { matches: "Matches", course: "Course", research: "Research", learn: "Learn Free" },
+    /** The gold Contact button in the header: punters ask for a prediction, students for the course. */
+    consult: "Consult",
+    /** Subject line of "Get match prediction" on the contact form. */
+    predictionSubject: "Match prediction consultation",
     /** One line under each page in the dropdowns, the phone menu and the home page's "Start here". */
     desc: {
       joinCourse: "Lessons, the three kundlis and live match practice",
+      getPrediction: "Ask the astrologer for a match prediction",
+      courseTeaching: "Lessons match by match, in course order",
+      studentLogin: "The course portal for enrolled students",
       latestMatches: "Every match in one place: audio, video, kundli, prediction",
       predictionRecords: "Course results: every call, pass or fail",
       testimonials: "Messages from students and followers",
@@ -43,7 +50,7 @@ export const en = {
       research: "Match and player horoscopes",
       futureResearch: "Football, share market, bitcoin, lottery",
       kpChart: "1st Kundli: the KP chart of a match start (or a birth)",
-      nakshatraDasha: "Course practice: the 2nd and 3rd Kundli on every live T20",
+      nakshatraDasha: "Prediction panel: the 2nd and 3rd Kundli on every live T20",
     },
     bottomMatches: "Course",
     bottomChart: "KP Chart",
@@ -610,6 +617,8 @@ export const en = {
 
   menu: {
     joinCourse: "Join the course",
+    getPrediction: "Get match prediction",
+    studentLogin: "Student login",
     home: "Home",
     astrology: "Astrology",
     planetsBhav: "12 Planets & 12 Bhav",

@@ -16,7 +16,7 @@ test("the grouped menu fits one line from laptop width up, without pushing the p
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `${path} at ${width}`).toBeLessThanOrEqual(0);
       const nav = page.locator("header nav").filter({ visible: true });
-      await expect(nav.getByRole("link", { name: path === "/en" ? "Contact" : "संपर्क", exact: true })).toBeInViewport();
+      await expect(nav.getByRole("link", { name: path === "/en" ? "Consult" : "परामर्श", exact: true })).toBeInViewport();
       // One line: the header stays as tall as the logo row.
       expect((await nav.boundingBox())!.height, `${path} at ${width}`).toBeLessThan(56);
     }
@@ -50,10 +50,12 @@ test("home page shows the main sections and the sample-content notice", async ({
       .map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? -1),
   );
   expect(order.every((y, i) => y > 0 && (i === 0 || y > order[i - 1])), JSON.stringify(order)).toBe(true);
-  // The menu, grouped so it fits one line: one dropdown per kind of visitor, then Contact (no Student login button).
+  // The menu, grouped so it fits one line: one dropdown per kind of visitor (punters, students, researchers,
+  // free learners), then the gold Consult button (the contact page); no Student login button.
   const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
-  expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Contact"]);
-  expect(await main.getByRole("button").allInnerTexts()).toEqual(["Course", "Learn", "Research"]);
+  expect(await main.getByRole("link").allInnerTexts()).toEqual(["Home", "Consult"]);
+  expect(await main.getByRole("button").allInnerTexts()).toEqual(["Matches", "Course", "Research", "Learn Free"]);
+  await expect(main.getByTestId("menu-consult")).toHaveAttribute("href", "/contact");
   await expect(main.getByTestId("menu-course")).toHaveCount(0);
   // The hero's main button is joining the course, then today's practice match (part of the course).
   await expect(page.getByTestId("hero-predict")).toHaveAttribute("href", "/nakshatra-dasha");
@@ -76,8 +78,8 @@ test("Hindi site: translated interface at /hi, and the switch keeps the page and
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("क्रिकेट ज्योतिष और KP सीखें");
   const nav = page.getByRole("navigation", { name: "मुख्य" }).filter({ visible: true });
-  expect(await nav.getByRole("link").allInnerTexts()).toEqual(["होम", "स्टूडेंट लॉगिन", "संपर्क"]);
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(["कोर्स", "सीखें", "शोध"]);
+  expect(await nav.getByRole("link").allInnerTexts()).toEqual(["होम", "परामर्श"]);
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(["मैच", "कोर्स", "शोध", "फ़्री सीखें"]);
   // Menu links stay inside /hi.
   await expect(page.getByTestId("home-book").getByRole("link", { name: "सुनें और पढ़ें" })).toHaveAttribute("href", "/hi/book");
   await expect(page.getByTestId("hero-predict")).toHaveAttribute("href", "/hi/nakshatra-dasha");
@@ -154,7 +156,7 @@ test("audio really plays, survives navigation, and honours speed and seek", asyn
 
   // Navigate with the header link: the same audio element keeps playing.
   const before = await audioTime(page);
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Contact", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Consult", exact: true }).click();
   await expect(page).toHaveURL(/\/contact$/);
   await expect(mini).toBeVisible();
   await expect.poll(() => audioTime(page)).toBeGreaterThan(before + 0.5);
@@ -272,7 +274,7 @@ test("mobile menu opens and navigates", async ({ page }) => {
   await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.getByTestId("mobile-learn")).toBeVisible();
   await expect(page.getByTestId("mobile-course")).toHaveCount(0);
-  for (const g of ["course", "learn", "research"]) await expect(page.getByTestId(`mobile-group-${g}`)).toBeVisible();
+  for (const g of ["matches", "course", "research", "learn"]) await expect(page.getByTestId(`mobile-group-${g}`)).toBeVisible();
   await page.locator("#mobile-menu").getByTestId("menu-item-astroCricket").click();
   await expect(page).toHaveURL(/\/astro-cricket$/);
   await expect(page.locator("#mobile-menu")).toHaveCount(0);
@@ -299,14 +301,27 @@ test("site menu: dropdowns lead to each section's pages, with their content", as
   // and Research also offers the Fixing matches and the KP chart.
   await page.mouse.move(0, 600);
   await page.getByTestId("menu-toggle-course").click();
-  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/)).toHaveCount(6);
-  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).first()).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
-  // Then Matches, with every league one tap away: T20 League (IPL, BBL, WPL, WBBL), T20 International and ODI (Men, Women).
-  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).nth(1)).toHaveAttribute("href", "/matches");
+  const course = page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/);
+  await expect(course).toHaveCount(7);
+  await expect(course.first()).toHaveAttribute("href", "/contact?subject=Learning%20cricket%20astrology#questionnaire");
+  // Everything of the course: lessons, the prediction panel, Matches (every league one tap away), KP chart, record, student login.
+  await expect(course.nth(1)).toHaveAttribute("href", "/matches#course-teaching");
+  await expect(course.nth(2)).toHaveAttribute("href", "/nakshatra-dasha");
+  await expect(course.nth(3)).toHaveAttribute("href", "/matches");
   await expect(page.getByTestId("menu-panel-course").getByTestId("quick-group-t20League").getByRole("link")).toHaveText(["T20 League", "IPL", "BBL", "WPL", "WBBL"]);
   await expect(page.getByTestId("menu-panel-course").getByTestId("quick-group-t20International").getByRole("link")).toHaveText(["T20 International", "Men", "Women"]);
   await expect(page.getByTestId("menu-panel-course").getByTestId("quick-group-seriesOdi").locator('a[href="/matches/wodi"]')).toHaveText("Women");
-  await expect(page.getByTestId("menu-panel-course").getByTestId(/^menu-item-/).nth(2)).toHaveAttribute("href", "/nakshatra-dasha");
+  await expect(course.last()).toHaveAttribute("href", "https://appastrocricket.com");
+  await expect(course.last()).toHaveAttribute("target", "_blank");
+  await page.keyboard.press("Escape");
+  // Matches (for punters) opens with the prediction panel and ends with asking for a prediction.
+  await page.getByTestId("menu-toggle-matches").click();
+  const matches = page.getByTestId("menu-panel-matches").getByTestId(/^menu-item-/);
+  await expect(matches.first()).toHaveAttribute("href", "/nakshatra-dasha");
+  await expect(matches.last()).toHaveAttribute("href", "/contact?subject=Match%20prediction%20consultation#questionnaire");
+  await expect(matches.last()).toHaveText(/Get match prediction/);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("menu-toggle-course").click();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("menu-panel-course")).toHaveCount(0);
   await page.getByTestId("menu-toggle-research").click();
