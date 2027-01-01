@@ -5,6 +5,7 @@ import { AudioPlayerProvider } from "@/components/audio/AudioPlayerProvider";
 import { MiniPlayer } from "@/components/audio/MiniPlayer";
 import { DemoBanner } from "@/components/layout/DemoBanner";
 import { FloatingWhatsApp } from "@/components/layout/FloatingWhatsApp";
+import { NewYearPopup } from "@/components/layout/NewYearPopup";
 import { OfferPopup } from "@/components/layout/OfferPopup";
 import { withPopupDefaults } from "@/content/popup";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -69,6 +70,7 @@ export default async function SiteRootLayout({ children }: LayoutProps<"/[lang]"
             <div className="h-16 nav:hidden" aria-hidden />
             <MiniPlayer />
             {whatsapp && <FloatingWhatsApp href={whatsapp} />}
+            <NewYearPopup />
             {popup.enabled && <OfferPopup popup={withPopupDefaults(popup)} imageSrc={imageUrl(popup.image_path)} />}
           </AudioPlayerProvider>
         </I18nProvider>

@@ -239,3 +239,35 @@
   .stage-pulse { animation: stage-pulse 4s ease-in-out infinite; }
   .stage-ball { animation: stage-ball 2.4s linear infinite; transform-origin: center; transform-box: fill-box; }
 }
+
+/* New Year greeting (NewYearPopup): fireworks, falling gold and a gentle glow on the year. */
+@keyframes ny-burst {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scaleY(0.2); }
+  12% { opacity: 1; }
+  70% { opacity: 0.9; transform: rotate(var(--a)) translateY(-44px) scaleY(1); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-56px) scaleY(0.4); }
+}
+@keyframes ny-fall {
+  0% { opacity: 0; transform: translateY(-10px) rotate(45deg); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(420px) rotate(225deg); }
+}
+@keyframes ny-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.25); }
+}
+@keyframes ny-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.ny-ray { opacity: 0; transform: rotate(var(--a)); transform-origin: 50% 0; }
+.ny-flake { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ny-pop[open] { animation: ny-in 0.45s ease-out; }
+  .ny-ray { animation: ny-burst 2.6s ease-out infinite; }
+  .ny-flake { animation: ny-fall 5s linear infinite; }
+  .ny-year { animation: ny-glow 3s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ny-ray { opacity: 0.8; transform: rotate(var(--a)) translateY(-30px); }
+}

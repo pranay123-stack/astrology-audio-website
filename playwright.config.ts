@@ -37,6 +37,8 @@ export default defineConfig({
       // No outside calls from the tests: ESPN's matches and tosses come from a real recording
       // (moved to the present), and no odds key is set.
       ESPN_FIXTURES: "tests/fixtures/espn-e2e",
+      // The seasonal greeting would cover the pages under test; its own test opens it with ?greeting=preview.
+      NEXT_PUBLIC_NEW_YEAR_GREETING: "off",
     },
   },
 });

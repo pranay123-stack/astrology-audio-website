@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { newYearDue } from "@/content/new-year";
 import { popupDueAgain, popupIsLive, type PopupClosed, type PopupContent } from "@/content/popup";
 import { localePath } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
@@ -44,6 +45,8 @@ export function OfferPopup({ popup, imageSrc }: { popup: PopupContent; imageSrc:
   useEffect(() => {
     const now = Date.now();
     if (!popupIsLive(popup, now) || !popupDueAgain(popup, readClosed(), now)) return;
+    // The New Year greeting goes first; the offer shows on a later page once it has been closed.
+    if (newYearDue(now)) return;
     const wait = Math.max(0, popup.delay_seconds * 1000 - (now - visitStart(now)));
     const t = window.setTimeout(() => setOpen(true), wait);
     return () => window.clearTimeout(t);

@@ -527,3 +527,32 @@ test("KP chart: a missing chart's link says so", async ({ page }) => {
   await expect(page.getByTestId("kp-form")).toBeVisible();
   await expect(page).toHaveURL(/\/kp-chart$/);
 });
+
+test("New Year greeting: festive popup in English and Hindi, fits a phone, closes", async ({ page }) => {
+  // The test build switches the greeting off by date; ?greeting=preview shows it anyway.
+  await gotoReady(page, "/en");
+  await page.waitForTimeout(1800);
+  await expect(page.getByTestId("new-year-popup")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 740 });
+  await gotoReady(page, "/en?greeting=preview");
+  const popup = page.getByTestId("new-year-popup");
+  await expect(popup).toBeVisible({ timeout: 5_000 });
+  await expect(popup.getByRole("heading", { name: "Welcome 2027" })).toBeVisible();
+  await expect(popup).toContainText("Happy New Year");
+  const box = (await popup.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
+  expect(box.y + box.height).toBeLessThanOrEqual(740);
+  for (const id of ["new-year-button", "new-year-thanks", "new-year-close"]) await expect(popup.getByTestId(id)).toBeInViewport();
+  await popup.getByTestId("new-year-thanks").click();
+  await expect(popup).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("new-year-2027-closed"))).not.toBeNull();
+
+  await gotoReady(page, "/hi?greeting=preview");
+  const hindi = page.getByTestId("new-year-popup");
+  await expect(hindi).toContainText("नववर्ष की हार्दिक शुभकामनाएँ", { timeout: 5_000 });
+  await hindi.getByTestId("new-year-button").click();
+  await expect(page).toHaveURL(/\/hi\/contact/);
+  await expect(page.getByTestId("new-year-popup")).toHaveCount(0);
+});
